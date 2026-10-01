@@ -1,0 +1,411 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Platform, StyleSheet, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { api } from '@/lib/api';
+import { ago, type View as BetView } from '@/lib/bets';
+import { inviteText, sendInvite } from '@/lib/invite';
+import { field, font, radius, useTheme } from '@/lib/theme';
+import type { BetDetail, BetEvent, Outcome } from '@/lib/types';
+import { cashAmount, openVenmo } from '@/lib/venmo';
+import { useData } from '@/state/data';
+import { useSession } from '@/state/session';
+import { status as spectatorStatus } from '@/components/FeedRow';
+import { Moment } from '@/components/Moment';
+import { NavButton, Screen } from '@/components/Screen';
+import { ShakeToAccept } from '@/components/ShakeToAccept';
+import { Poster } from '@/components/Poster';
+import { Avatar, Btn, Press, T } from '@/components/ui';
+
+const W = '#FFFFFF';
+const W2 = 'rgba(255,255,255,0.72)';
+
+export default function BetPage() {
+  const t = useTheme();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { byId, nameFor, imageFor, refresh, venmoFor } = useData();
+  const { profile, session } = useSession();
+  const v = byId(id);
+  const [detail, setDetail] = useState<BetDetail | null | undefined>(undefined);
+  const [events, setEvents] = useState<BetEvent[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState('');
+  const [note, setNote] = useState('');
+  const [moment, setMoment] = useState<null | { title: string; sub: string; color: string }>(null);
+  const [choosing, setChoosing] = useState(false);
+  const [pulling, setPulling] = useState(false);
+  const [venmoPending, setVenmoPending] = useState(false);
+  const [draft, setDraft] = useState('');
+
+  const loadSocial = useCallback(() => {
+    api.betView(id).then(setDetail).catch(() => setDetail(null));
+  }, [id]);
+
+  useEffect(() => {
+    loadSocial();
+    if (v) api.listEvents(v.bet.id).then(setEvents).catch(() => {});
+    const iv = setInterval(loadSocial, 8000);
+    return () => clearInterval(iv);
+  }, [id, v?.bet.updated_at, loadSocial]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Back from Venmo: ask whether it went through.
+  const venmoOut = useRef(false);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active' && venmoOut.current) {
+        venmoOut.current = false;
+        setVenmoPending(true);
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
+  const run = useCallback(async (key: string, fn: () => Promise<unknown>, after?: () => void) => {
+    setBusy(key);
+    setErr('');
+    try {
+      await fn();
+      await refresh();
+      loadSocial();
+      after?.();
+    } catch (e) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }, [refresh, loadSocial]);
+
+  if (!session) return null;
+  if (!v && detail === undefined) return <Screen><NavButton /></Screen>;
+  if (!v && !detail) {
+    return (
+      <Screen>
+        <NavButton />
+        <T v="display" style={{ marginTop: 30 }}>This bet isn’t here</T>
+        <T v="body" c={t.ink2} style={{ marginTop: 8 }}>It’s private, it was pulled, or it was made with a different number.</T>
+      </Screen>
+    );
+  }
+
+  /* ---------- what to draw ---------- */
+  const party = !!v;
+  const c = detail ?? null;
+  let bg: string, fg = W, sub = W2, light = true, line: string, label: string;
+  if (v) {
+    const f = field(t, v);
+    bg = f.bg; fg = f.fg; sub = f.sub; light = f.light;
+    line = v.line;
+    label = v.label;
+  } else {
+    const s = spectatorStatus(c!);
+    bg = { live: t.live, good: t.good, brand: t.brand, muted: t.sunk }[s.tone];
+    if (s.tone === 'muted') { fg = t.ink; sub = t.ink2; light = false; }
+    line = s.text;
+    label = 'watching';
+  }
+  const onColor = fg === W;
+  const bet = v?.bet;
+  const them = v ? nameFor(v.theirPhone, v.theirId) : '';
+  const first = them.split(' ')[0];
+  const winner = v ? (v.iWon === true ? 'me' : v.iWon === false ? 'them' : null)
+    : c && ['owed', 'paying', 'paid'].includes(c.status) ? (c.outcome === 'maker' ? 'me' : c.outcome === 'taker' ? 'them' : null) : null;
+
+  const nudge = async () => {
+    if (!v) return;
+    if (v.theirId) {
+      await api.logNudge(v.bet.id).catch(() => {});
+      setNote(`Pinged ${first}.`);
+      return;
+    }
+    if (!v.canText) return;
+    await sendInvite(v.theirPhone, inviteText(v.bet, profile?.name ?? ''), 'sms');
+    await api.logNudge(v.bet.id).catch(() => {});
+  };
+
+  return (
+    <>
+      <Screen bg={bg} light={light} footer={party ? dock() : spectatorDock()}>
+        <View style={st.head}>
+          <NavButton onColor={onColor} />
+          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+            {(bet?.visibility ?? c?.visibility) === 'private' ? <T v="mono" c={sub}>private</T> : null}
+            <T v="mono" c={fg}>{label.toLowerCase()}</T>
+          </View>
+        </View>
+
+        <T v="h1" c={fg} style={{ marginTop: 22, marginBottom: 20 }}>{line}</T>
+
+        {v && bet ? (
+          <Poster
+            terms={bet.terms}
+            me={{ name: profile?.name ?? 'You', seed: session.phone, call: v.myCall, image: profile?.avatar_url }}
+            them={{ name: them, seed: v.theirPhone, call: v.theirCall, image: imageFor(v.theirPhone, v.theirId) }}
+            stakes={v.myStake}
+            theirStakes={v.even ? null : v.theirStake}
+            settleBy={bet.settle_by}
+            settleLabel={bet.settle_label}
+            pending={bet.status === 'offered' ? (v.iMade ? 'them' : 'me') : null}
+            invited={bet.status === 'offered' && v.iMade && !bet.taker_id}
+            settledAt={bet.settled_at}
+            shookAt={bet.accepted_at}
+            winner={winner as 'me' | 'them' | null}
+            fg={fg}
+            sub={sub}
+          />
+        ) : c ? (
+          <Poster
+            terms={c.terms}
+            meLabel={c.maker.name}
+            me={{ name: c.maker.name, seed: c.maker.id, call: c.maker_call, image: c.maker.avatar_url }}
+            them={{ name: c.taker?.name ?? 'Someone', seed: c.taker?.id ?? 'x', call: c.taker_call, image: c.taker?.avatar_url }}
+            stakes={c.stakes}
+            theirStakes={c.taker_stakes}
+            settleBy={c.settle_by}
+            settleLabel={c.settle_label}
+            settledAt={c.settled_at}
+            shookAt={c.accepted_at}
+            winner={winner as 'me' | 'them' | null}
+            fg={fg}
+            sub={sub}
+          />
+        ) : null}
+
+        {/* ---------- social ---------- */}
+        {c && (party || c.visibility === 'public') ? (
+          <View style={{ marginTop: 34, gap: 16 }}>
+            {c.watcher_people.length ? (
+              <View style={st.watchers}>
+                <View style={{ flexDirection: 'row' }}>
+                  {c.watcher_people.slice(0, 5).map((p, i) => (
+                    <View key={p.id} style={{ marginLeft: i ? -10 : 0, borderRadius: 20, borderWidth: 2, borderColor: bg }}>
+                      <Avatar name={p.name} seed={p.id} image={p.avatar_url} size={28} />
+                    </View>
+                  ))}
+                </View>
+                <T v="mono" c={sub}>{c.watchers} watching</T>
+              </View>
+            ) : null}
+
+            <T v="mono" c={sub}>trash talk</T>
+            {c.thread.length === 0 ? <T v="small" c={sub}>Quiet so far.</T> : null}
+            {c.thread.map((m) => (
+              <Press key={m.id} haptic={false} scaleTo={1} onPress={() => m.author.id !== session.userId && router.push({ pathname: '/user/[id]', params: { id: m.author.id } })} style={st.msg}>
+                <Avatar name={m.author.name} seed={m.author.id} image={m.author.avatar_url} size={30} onColor={onColor && !m.author.avatar_url} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <T v="bodyStrong" c={fg}>{m.author.id === session.userId ? 'You' : m.author.name.split(' ')[0]}  <T v="mono" c={sub}>{ago(m.created_at)}</T></T>
+                  <T v="body" c={fg}>{m.body}</T>
+                </View>
+              </Press>
+            ))}
+            <View style={[st.compose, { borderColor: onColor ? 'rgba(255,255,255,0.4)' : t.line }]}>
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                placeholder="Say something…"
+                placeholderTextColor={sub}
+                selectionColor={fg}
+                maxLength={280}
+                style={[st.composeInput, { color: fg }, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+                onSubmitEditing={() => draft.trim() && run('say', () => api.addComment(id, draft), () => setDraft(''))}
+                returnKeyType="send"
+                accessibilityLabel="Write a comment"
+              />
+              <Press onPress={() => draft.trim() && run('say', () => api.addComment(id, draft), () => setDraft(''))} disabled={!draft.trim()} accessibilityLabel="Send comment">
+                <T v="bodyStrong" c={fg}>Send</T>
+              </Press>
+            </View>
+          </View>
+        ) : null}
+
+        {events.length ? (
+          <View style={{ marginTop: 34, gap: 8 }}>
+            <T v="mono" c={sub}>on the record</T>
+            {events.map((e) => (
+              <View key={e.id} style={st.ev}>
+                <T v="small" c={fg} style={{ flex: 1, fontFamily: font.bold }}>{v ? eventText(e, session.userId, first, v) : ''}</T>
+                <T v="mono" c={sub}>{ago(e.created_at)}</T>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {v && bet && (bet.visibility === 'public' || (bet.status === 'offered' && v.iMade)) ? (
+          <Press haptic onPress={() => run('vis', () => api.setVisibility(bet.id, bet.visibility === 'public' ? 'private' : 'public'))} style={{ marginTop: 26 }} accessibilityLabel="Change who can see this bet">
+            <T v="small" c={sub} style={{ textDecorationLine: 'underline' }}>
+              {bet.visibility === 'public' ? 'Make this bet private' : 'Make this bet public'}
+            </T>
+          </Press>
+        ) : null}
+      </Screen>
+      <Moment visible={!!moment} title={moment?.title ?? ''} sub={moment?.sub ?? ''} color={moment?.color ?? t.brand} onDone={() => setMoment(null)} />
+    </>
+  );
+
+  function spectatorDock() {
+    if (!c || c.visibility !== 'public') return null;
+    return (
+      <Btn
+        label={c.i_watch ? 'Watching' : 'Watch this bet'}
+        kind={onColor ? (c.i_watch ? 'glass' : 'paper') : c.i_watch ? 'outline' : 'ink'}
+        loading={busy === 'watch'}
+        onPress={() => run('watch', () => api.setWatch(c.id, !c.i_watch))}
+      />
+    );
+  }
+
+  function dock() {
+    if (!v || !bet) return null;
+    const s = bet.status;
+    const msg = err || note ? <T v="small" c={fg} center style={{ fontFamily: font.bold }}>{err || note}</T> : null;
+    const primary = onColor ? 'paper' : 'ink';
+    const nudgeBtn = <Btn label={v.theirId ? `Ping ${first}` : `Text ${first} again`} kind={onColor ? 'glass' : 'outline'} onPress={nudge} />;
+
+    const call = (o: Outcome) => run('call', () => api.callResult(bet.id, o), () => setChoosing(false));
+
+    if (s === 'offered' && !v.iMade) {
+      return (
+        <>
+          <ShakeToAccept
+            theirName={them}
+            field={bg}
+            disabled={!!busy}
+            onAccept={() => run('shake', () => api.respond(bet.id, true), () => setMoment({ title: 'It’s on.', sub: `You and ${first} shook on it.`, color: t.live }))}
+          />
+          <Btn label="Pass" kind="ghost" color={fg} loading={busy === 'decline'} onPress={() => run('decline', () => api.respond(bet.id, false))} />
+          {msg}
+        </>
+      );
+    }
+    if (s === 'offered' && v.iMade) {
+      return pulling ? (
+        <>
+          <T v="h2" c={fg} center>Pull this bet? {first} won’t be able to shake on it.</T>
+          <Btn label="Pull it" kind="bad" loading={busy === 'pull'} onPress={() => run('pull', () => api.withdraw(bet.id))} />
+          <Btn label="Keep it" kind="ghost" color={fg} onPress={() => setPulling(false)} />
+        </>
+      ) : (
+        <>
+          {nudgeBtn}
+          <Btn label="Pull the bet" kind="ghost" color={sub} onPress={() => setPulling(true)} />
+          {msg}
+        </>
+      );
+    }
+    if (s === 'live' || s === 'disputed') {
+      if (choosing) {
+        return (
+          <>
+            <T v="h2" c={fg} center>Who won?</T>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Btn label="I did" kind={primary} style={{ flex: 1 }} loading={busy === 'call'} onPress={() => call(v.myOutcome)} />
+              <Btn label={`${first} did`} kind={primary} style={{ flex: 1 }} loading={busy === 'call'} onPress={() => call(v.theirOutcome)} />
+            </View>
+            <Btn label="Push" kind={onColor ? 'glass' : 'outline'} onPress={() => call('push')} />
+            <T v="small" c={sub} center>{first} confirms before it counts.</T>
+            {msg}
+          </>
+        );
+      }
+      return (
+        <>
+          {s === 'disputed' ? <T v="small" c={fg} center>Talk it out, then call it again. It counts when you both agree.</T> : null}
+          <Btn label={s === 'disputed' ? 'Call it again' : 'Call it'} kind={primary} big onPress={() => setChoosing(true)} />
+          {msg}
+        </>
+      );
+    }
+    if (s === 'called') {
+      if (v.iCalled) return <>{nudgeBtn}{msg}</>;
+      const theyWon = bet.outcome === v.theirOutcome;
+      return (
+        <>
+          <T v="small" c={fg} center>
+            {theyWon ? `Confirm and you’ll owe ${first} ${v.myStake}.` : bet.outcome === 'push' ? 'Confirm and nobody owes anybody.' : `Confirm and ${first} owes you ${v.theirStake}.`}
+          </T>
+          <Btn label="That’s right" kind={primary} big loading={busy === 'confirm'}
+            onPress={() => run('confirm', () => api.confirmResult(bet.id, true), () => {
+              if (!theyWon && bet.outcome !== 'push') setMoment({ title: 'You won.', sub: `${first} owes you ${v.theirStake}.`, color: t.good });
+            })} />
+          <Btn label="I dispute it" kind={onColor ? 'glass' : 'outline'} loading={busy === 'dispute'} onPress={() => run('dispute', () => api.confirmResult(bet.id, false))} />
+          {msg}
+        </>
+      );
+    }
+    if (s === 'owed') {
+      if (v.iWon) {
+        return (
+          <>
+            <Btn label={`${first} paid me`} kind={primary} big loading={busy === 'paid'}
+              onPress={() => run('paid', () => api.markPaid(bet.id), () => setMoment({ title: 'Paid up.', sub: `${first} is square with you.`, color: t.brand }))} />
+            {nudgeBtn}
+            {msg}
+          </>
+        );
+      }
+      const handle = venmoFor(v.theirId);
+      const amount = cashAmount(v.owedNow);
+      if (venmoPending) {
+        return (
+          <>
+            <T v="h2" c={fg} center>Did the Venmo go through?</T>
+            <Btn label="Yes, I paid" kind={primary} big loading={busy === 'paid'} onPress={() => run('paid', () => api.markPaid(bet.id), () => setVenmoPending(false))} />
+            <Btn label="Not yet" kind="ghost" color={fg} onPress={() => setVenmoPending(false)} />
+          </>
+        );
+      }
+      return (
+        <>
+          {handle ? (
+            <Btn label={amount ? `Pay $${amount % 1 ? amount.toFixed(2) : amount} on Venmo` : `Open Venmo to pay ${first}`} kind={primary} big
+              onPress={async () => { venmoOut.current = true; await openVenmo({ handle, amount, note: `Shake On It: ${bet.terms}` }); }} />
+          ) : null}
+          <Btn label={`I paid ${first}`} kind={handle ? (onColor ? 'glass' : 'outline') : primary} big={!handle} loading={busy === 'paid'} onPress={() => run('paid', () => api.markPaid(bet.id))} />
+          <T v="small" c={sub} center>{first} confirms they got it, then it’s off your tab.</T>
+          {msg}
+        </>
+      );
+    }
+    if (s === 'paying') {
+      return v.iWon ? (
+        <>
+          <Btn label="Got it" kind={primary} big loading={busy === 'paid'}
+            onPress={() => run('paid', () => api.markPaid(bet.id), () => setMoment({ title: 'Paid up.', sub: `${first} is square with you.`, color: t.brand }))} />
+          <T v="small" c={sub} center>Only tap this if {first} actually paid.</T>
+          {msg}
+        </>
+      ) : (
+        <>{nudgeBtn}{msg}</>
+      );
+    }
+    return null;
+  }
+}
+
+function eventText(e: BetEvent, me: string, first: string, v: BetView): string {
+  const who = e.actor_id === me ? 'You' : first;
+  switch (e.kind) {
+    case 'offered': return `${who} made the bet`;
+    case 'shook': return `${who} shook on it`;
+    case 'declined': return `${who} passed`;
+    case 'withdrawn': return `${who} pulled the bet`;
+    case 'called':
+      if (e.outcome === 'push') return `${who} called it a push`;
+      return `${who} called it: ${e.outcome === v.myOutcome ? 'you won' : `${first} won`}`;
+    case 'confirmed': return `${who} confirmed the result`;
+    case 'disputed': return `${who} disputed the call`;
+    case 'paid': return `${who} said they paid`;
+    case 'received': return `${who} confirmed it’s paid`;
+    case 'nudged': return `${who} sent a reminder`;
+    default: return '';
+  }
+}
+
+const st = StyleSheet.create({
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  watchers: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  msg: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
+  compose: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 4 },
+  composeInput: { flex: 1, fontFamily: font.semi, fontSize: 16, height: 44 },
+  ev: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
+});

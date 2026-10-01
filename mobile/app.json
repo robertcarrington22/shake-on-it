@@ -1,0 +1,68 @@
+{
+  "expo": {
+    "name": "Shake On It",
+    "slug": "shake-on-it",
+    "scheme": "shakeonit",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F3F2EF",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.robertcarrington.shakeonit",
+      "infoPlist": {
+        "NSMotionUsageDescription": "Shake your phone to accept a bet."
+      }
+    },
+    "android": {
+      "package": "com.robertcarrington.shakeonit",
+      "adaptiveIcon": {
+        "backgroundColor": "#FF4F17",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "experiments": {
+      "typedRoutes": true
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "backgroundColor": "#FF4F17"
+        }
+      ],
+      "expo-sqlite",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Shake On It checks which of your contacts are on the app so you can bet them. Your contacts are never saved."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a profile photo friends see on your bets.",
+          "cameraPermission": "Take a profile photo friends see on your bets."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#FF4F17",
+          "defaultChannel": "bets"
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,184 @@
+import { supabase } from './supabase';
+import { demoApi } from './demo';
+import type { Bet, BetDetail, BetEvent, BoardWindow, Card, LeaderRow, Match, NewBet, Outcome, PersonLite, Profile, UserProfile, Visibility } from './types';
+
+export type Session = { userId: string; phone: string } | null;
+
+export interface Api {
+  demo: boolean;
+  getSession(): Promise<Session>;
+  onSession(cb: (s: Session) => void): () => void;
+  sendCode(phoneKey: string): Promise<void>;
+  verifyCode(phoneKey: string, code: string): Promise<Session>;
+  signOut(): Promise<void>;
+
+  myProfile(): Promise<Profile | null>;
+  saveProfile(name: string, avatarUrl: string | null): Promise<Profile>;
+  uploadAvatar(uri: string, mimeType?: string): Promise<string>;
+  setVenmo(handle: string | null): Promise<void>;
+
+  listBets(): Promise<Bet[]>;
+  listEvents(betId: string): Promise<BetEvent[]>;
+  profiles(ids: string[]): Promise<Profile[]>;
+  matchContacts(phoneKeys: string[]): Promise<Match[]>;
+  subscribe(onChange: () => void): () => void;
+
+  createBet(b: NewBet): Promise<Bet>;
+  respond(betId: string, accept: boolean): Promise<Bet>;
+  withdraw(betId: string): Promise<Bet>;
+  callResult(betId: string, outcome: Outcome): Promise<Bet>;
+  confirmResult(betId: string, agree: boolean): Promise<Bet>;
+  markPaid(betId: string): Promise<Bet>;
+  logNudge(betId: string): Promise<void>;
+  setVisibility(betId: string, v: Visibility): Promise<Bet>;
+
+  // social
+  feed(before?: string): Promise<Card[]>;
+  betView(betId: string): Promise<BetDetail | null>;
+  userProfile(userId: string): Promise<UserProfile | null>;
+  searchPeople(q: string): Promise<PersonLite[]>;
+  myFollows(): Promise<string[]>;
+  myReferrals(): Promise<number>;
+  leaderboard(window: BoardWindow): Promise<LeaderRow[]>;
+  setFollow(userId: string, on: boolean): Promise<void>;
+  followMany(userIds: string[]): Promise<number>;
+  setWatch(betId: string, on: boolean): Promise<void>;
+  addComment(betId: string, body: string): Promise<void>;
+
+  registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>;
+  unregisterPushToken(token: string): Promise<void>;
+}
+
+function fail(error: { message: string } | null) {
+  if (error) throw new Error(friendly(error.message));
+}
+
+function friendly(msg: string) {
+  if (/rate limit|only request this after/i.test(msg)) return 'Too many tries. Wait a minute and try again.';
+  if (/expired|invalid/i.test(msg) && /otp|token/i.test(msg)) return 'That code didn’t work. Check it or send a new one.';
+  if (/phone.*provider|sms.*provider|unsupported phone provider/i.test(msg)) return 'Texting isn’t set up yet on the server.';
+  return msg;
+}
+
+const toSession = (u: { id: string; phone?: string } | null | undefined): Session =>
+  u ? { userId: u.id, phone: (u.phone ?? '').replace(/\D/g, '') } : null;
+
+async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabase.rpc(fn, args);
+  fail(error);
+  return data as T;
+}
+
+const liveApi: Api = {
+  demo: false,
+  async getSession() {
+    const { data } = await supabase.auth.getSession();
+    return toSession(data.session?.user);
+  },
+  onSession(cb) {
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => cb(toSession(s?.user)));
+    return () => data.subscription.unsubscribe();
+  },
+  async sendCode(phoneKey) {
+    const { error } = await supabase.auth.signInWithOtp({ phone: '+' + phoneKey, options: { channel: 'sms' } });
+    fail(error);
+  },
+  async verifyCode(phoneKey, code) {
+    const { data, error } = await supabase.auth.verifyOtp({ phone: '+' + phoneKey, token: code, type: 'sms' });
+    fail(error);
+    return toSession(data.user);
+  },
+  async signOut() {
+    await supabase.auth.signOut();
+  },
+  async myProfile() {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) return null;
+    const data = await rpc<Profile | null>('my_profile');
+    if (data) await supabase.rpc('claim_waiting_bets');
+    return data;
+  },
+  async saveProfile(name, avatarUrl) {
+    const p = await rpc<Profile>('save_profile', { p_name: name, p_avatar_url: avatarUrl });
+    await supabase.rpc('claim_waiting_bets');
+    return p;
+  },
+  async uploadAvatar(uri, mimeType = 'image/jpeg') {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) throw new Error('Sign in first');
+    const ext = mimeType.includes('png') ? 'png' : mimeType.includes('webp') ? 'webp' : 'jpg';
+    const path = `${u.user.id}/${Date.now()}.${ext}`;
+    const body = await (await fetch(uri)).arrayBuffer();
+    const { error } = await supabase.storage.from('avatars').upload(path, body, { contentType: mimeType, upsert: true });
+    fail(error);
+    return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+  },
+  setVenmo: (handle) => rpc<void>('set_venmo', { p_handle: handle }),
+  // Bets and profiles are only reachable through functions that strip phone numbers.
+  listBets: () => rpc<Bet[]>('my_bets'),
+  async listEvents(betId) {
+    const { data, error } = await supabase.from('bet_events').select('*').eq('bet_id', betId).order('created_at');
+    fail(error);
+    return (data ?? []) as BetEvent[];
+  },
+  async profiles(ids) {
+    if (!ids.length) return [];
+    return rpc<Profile[]>('people', { p_ids: ids });
+  },
+  async matchContacts(keys) {
+    if (!keys.length) return [];
+    return rpc<Match[]>('match_contacts', { p_phones: keys.slice(0, 3000) });
+  },
+  subscribe(onChange) {
+    const ch = supabase
+      .channel('bets-' + Math.random().toString(36).slice(2))
+      // Every change to a bet writes an event; the event log carries no phone numbers.
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'bet_events' }, onChange)
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  },
+  async createBet(b) {
+    const bet = b.takerId && !b.takerPhone
+      ? await rpc<Bet>('create_bet_for_user', {
+          p_taker: b.takerId, p_terms: b.terms, p_maker_call: b.makerCall, p_taker_call: b.takerCall, p_stakes: b.stakes,
+          p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_visibility: b.visibility, p_taker_stakes: b.takerStakes,
+        })
+      : await rpc<Bet>('create_bet', {
+          p_taker_phone: b.takerPhone, p_taker_name: b.takerName, p_terms: b.terms, p_maker_call: b.makerCall,
+          p_taker_call: b.takerCall, p_stakes: b.stakes, p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_visibility: b.visibility,
+          p_taker_stakes: b.takerStakes,
+        });
+    // Rough timing ("this fall", "after the Super Bowl") rides along as a label.
+    if (b.settleLabel) {
+      await rpc<void>('set_settle_label', { p_bet: bet.id, p_label: b.settleLabel });
+      return { ...bet, settle_label: b.settleLabel };
+    }
+    return bet;
+  },
+  respond: (id, accept) => rpc<Bet>('respond_bet', { p_bet: id, p_accept: accept }),
+  withdraw: (id) => rpc<Bet>('withdraw_bet', { p_bet: id }),
+  callResult: (id, outcome) => rpc<Bet>('call_result', { p_bet: id, p_outcome: outcome }),
+  confirmResult: (id, agree) => rpc<Bet>('confirm_result', { p_bet: id, p_agree: agree }),
+  markPaid: (id) => rpc<Bet>('mark_paid', { p_bet: id }),
+  logNudge: (id) => rpc<void>('log_nudge', { p_bet: id }),
+  setVisibility: (id, v) => rpc<Bet>('set_visibility', { p_bet: id, p_visibility: v }),
+
+  feed: (before) => rpc<Card[]>('feed', { p_before: before ?? null, p_limit: 30 }),
+  betView: (id) => rpc<BetDetail | null>('bet_view', { p_bet: id }),
+  userProfile: (id) => rpc<UserProfile | null>('user_profile', { p_user: id }),
+  searchPeople: (q) => rpc<PersonLite[]>('search_people', { p_q: q }),
+  myFollows: () => rpc<string[]>('my_follows'),
+  myReferrals: () => rpc<number>('my_referrals'),
+  leaderboard: (window) => rpc<LeaderRow[]>('leaderboard', { p_window: window }),
+  setFollow: (id, on) => rpc<void>('set_follow', { p_user: id, p_on: on }),
+  followMany: (ids) => rpc<number>('follow_many', { p_users: ids }),
+  setWatch: (id, on) => rpc<void>('set_watch', { p_bet: id, p_on: on }),
+  addComment: (id, body) => rpc<void>('add_comment', { p_bet: id, p_body: body }),
+
+  registerPushToken: (token, platform) => rpc<void>('register_push_token', { p_token: token, p_platform: platform }),
+  unregisterPushToken: (token) => rpc<void>('unregister_push_token', { p_token: token }),
+};
+
+export const api: Api = process.env.EXPO_PUBLIC_DEMO === '1' ? demoApi : liveApi;

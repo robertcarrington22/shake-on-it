@@ -1,0 +1,174 @@
+import type { Bet, Outcome } from './types';
+
+type Side = 'maker' | 'taker';
+export type Tone = 'brand' | 'live' | 'good' | 'bad' | 'wait' | 'muted';
+
+/** Everything about a bet from the viewer's side. */
+export type View = {
+  bet: Bet;
+  iMade: boolean;
+  /** Stable key for the other side: their number if it's in YOUR contacts (or you entered it), else "id:<profile>". */
+  theirPhone: string;
+  /** True when theirPhone is a real number you can text. */
+  canText: boolean;
+  theirId: string | null;
+  myCall: string;
+  theirCall: string;
+  myOutcome: Side; // the outcome value that means "I won"
+  theirOutcome: Side;
+  iWon: boolean | null; // null until there's a result (or a push)
+  iCalled: boolean;
+  /** Short label for the stamp. */
+  label: string;
+  tone: Tone;
+  /** One line, plain English, from my side. */
+  line: string;
+  /** True when the next move is mine. */
+  needsMe: boolean;
+  /** live/offered bets past their settle date. */
+  overdue: boolean;
+  open: boolean;
+  closed: boolean;
+  /** What I owe if I lose / what they owe if they lose. Same string when the bet is even. */
+  myStake: string;
+  theirStake: string;
+  even: boolean;
+  /** Once decided: what the loser owes. */
+  owedNow: string;
+};
+
+type Stakes = { stakes: string; taker_stakes: string | null; outcome?: Outcome | null };
+
+export function stakeOf(b: Stakes, side: 'maker' | 'taker'): string {
+  return side === 'maker' ? b.stakes : b.taker_stakes ?? b.stakes;
+}
+export function owedOf(b: Stakes): string {
+  return b.outcome === 'maker' ? stakeOf(b, 'taker') : stakeOf(b, 'maker');
+}
+/** One line for lists and feeds, from a neutral or "my" point of view. */
+export function stakesLine(b: Stakes, mine?: 'maker' | 'taker'): string {
+  if (!b.taker_stakes) return `loser owes ${b.stakes}`;
+  if (!mine) return `${b.stakes} vs ${b.taker_stakes}`;
+  const risk = stakeOf(b, mine);
+  const win = stakeOf(b, mine === 'maker' ? 'taker' : 'maker');
+  return `risk ${risk} to win ${win}`;
+}
+
+export function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export const isPhoneKey = (k: string) => /^\d{8,15}$/.test(k);
+
+export function view(bet: Bet, myId: string, theirName: string, theirKey: string): View {
+  const iMade = bet.maker_id === myId;
+  const myOutcome: Side = iMade ? 'maker' : 'taker';
+  const theirOutcome: Side = iMade ? 'taker' : 'maker';
+  // A result only counts once both sides agree.
+  const hasResult = bet.outcome && bet.outcome !== 'push' && ['owed', 'paying', 'paid'].includes(bet.status);
+  const iWon = hasResult ? bet.outcome === myOutcome : null;
+  const iCalled = bet.called_by === myId;
+  const them = theirName.split(' ')[0];
+  const overdue = !!bet.settle_by && bet.settle_by < today() && (bet.status === 'live' || bet.status === 'offered');
+
+  let label = '', tone: Tone = 'muted', line = '', needsMe = false;
+  switch (bet.status) {
+    case 'offered':
+      // Not on the app yet: they accept or pass from the invite link (or after they join).
+      if (iMade) { label = 'Waiting'; tone = 'wait'; line = bet.taker_id ? `Waiting on ${them} to shake` : `Waiting on ${them} to answer`; }
+      else { label = 'Your move'; tone = 'brand'; line = `${them} wants to bet you`; needsMe = true; }
+      break;
+    case 'live':
+      label = overdue ? 'Call it' : 'Live'; tone = overdue ? 'brand' : 'live';
+      line = overdue ? 'Settle date passed. Who won?' : 'Shook on it';
+      needsMe = overdue;
+      break;
+    case 'called':
+      if (iCalled) { label = 'Waiting'; tone = 'wait'; line = `Waiting on ${them} to confirm`; }
+      else {
+        label = 'Confirm'; tone = 'brand'; needsMe = true;
+        line = bet.outcome === 'push' ? `${them} called it a push` : bet.outcome === theirOutcome ? `${them} says they won` : `${them} says you won`;
+      }
+      break;
+    case 'disputed':
+      label = 'Disputed'; tone = 'bad'; line = 'You two disagree on who won'; needsMe = true;
+      break;
+    case 'owed':
+      if (iWon) { label = 'Owed'; tone = 'good'; line = `${them} owes you`; }
+      else { label = 'You owe'; tone = 'bad'; line = `You owe ${them}`; needsMe = true; }
+      break;
+    case 'paying':
+      if (iWon) { label = 'Confirm'; tone = 'brand'; line = `${them} says they paid`; needsMe = true; }
+      else { label = 'Sent'; tone = 'wait'; line = `Waiting on ${them} to confirm`; }
+      break;
+    case 'paid':
+      label = 'Paid'; tone = 'muted'; line = iWon ? `${them} paid up` : `You paid up`;
+      break;
+    case 'push':
+      label = 'Push'; tone = 'muted'; line = 'Nobody owes anybody';
+      break;
+    case 'declined':
+      label = 'Declined'; tone = 'muted'; line = iMade ? `${them} passed` : 'You passed';
+      break;
+    case 'withdrawn':
+      label = 'Pulled'; tone = 'muted'; line = iMade ? 'You pulled it' : `${them} pulled it`;
+      break;
+  }
+
+  const closed = ['paid', 'push', 'declined', 'withdrawn'].includes(bet.status);
+  return {
+    bet, iMade,
+    theirPhone: theirKey,
+    canText: isPhoneKey(theirKey),
+    theirId: iMade ? bet.taker_id : bet.maker_id,
+    myCall: iMade ? bet.maker_call : bet.taker_call,
+    theirCall: iMade ? bet.taker_call : bet.maker_call,
+    myOutcome, theirOutcome, iWon, iCalled, label, tone, line, needsMe, overdue,
+    myStake: stakeOf(bet, myOutcome),
+    theirStake: stakeOf(bet, theirOutcome),
+    even: !bet.taker_stakes,
+    owedNow: owedOf(bet),
+    open: ['offered', 'live', 'called', 'disputed'].includes(bet.status),
+    closed,
+  };
+}
+
+export function fmtDate(d: string | null): string {
+  if (!d) return '';
+  const [y, m, dd] = d.slice(0, 10).split('-').map(Number);
+  const date = new Date(y, m - 1, dd);
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+  if (y !== new Date().getFullYear()) opts.year = 'numeric';
+  return date.toLocaleDateString(undefined, opts);
+}
+
+export function daysUntil(d: string): number {
+  const [y, m, dd] = d.split('-').map(Number);
+  const [ty, tm, td] = today().split('-').map(Number);
+  return Math.round((Date.UTC(y, m - 1, dd) - Date.UTC(ty, tm - 1, td)) / 864e5);
+}
+
+/** How a bet's timing reads. Rough timing ("this fall") is shown as said, until it's overdue. */
+export function dueLabel(d: string | null, label?: string | null): string {
+  if (label) {
+    if (d && daysUntil(d) < 0) return `${label} · past due`;
+    return /^(settles|whenever|after|before|by|when|once|until)\b/i.test(label) ? label : `Settles ${label}`;
+  }
+  if (!d) return 'No deadline';
+  const n = daysUntil(d);
+  if (n === 0) return 'Settles today';
+  if (n === 1) return 'Settles tomorrow';
+  if (n > 1 && n < 7) return `Settles in ${n} days`;
+  if (n < 0) return `${-n} day${n === -1 ? '' : 's'} overdue`;
+  return `Settles ${fmtDate(d)}`;
+}
+
+export function ago(iso: string): string {
+  const s = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
+  return fmtDate(iso);
+}

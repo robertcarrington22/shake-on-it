@@ -1,0 +1,83 @@
+import { useState } from 'react';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router } from 'expo-router';
+import { api } from '@/lib/api';
+import { toKey, typeAhead } from '@/lib/phone';
+import { font, useTheme } from '@/lib/theme';
+import { Screen } from '@/components/Screen';
+import { Btn, T } from '@/components/ui';
+import { Logo } from '@/components/Logo';
+
+export default function Welcome() {
+  const t = useTheme();
+  const [raw, setRaw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const intl = raw.trim().startsWith('+');
+  const key = toKey(raw);
+
+  const send = async () => {
+    if (!key) return setErr('That doesn’t look like a full phone number.');
+    setErr('');
+    setBusy(true);
+    try {
+      await api.sendCode(key);
+      router.push({ pathname: '/verify', params: { phone: key } });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen
+      bg={t.brand}
+      light
+      scroll={false}
+      style={{ justifyContent: 'space-between' }}
+      footer={<Btn label="Text me a code" kind="paper" big loading={busy} disabled={!key} onPress={send} />}
+    >
+      <View style={{ paddingTop: 28, gap: 14 }}>
+        <Logo size={150} gap={t.brand} />
+        <Text style={st.mark}>{'Shake\non it.'}</Text>
+        <Text style={st.tag}>Friendly bets, on the record.</Text>
+      </View>
+
+      <View style={{ gap: 10 }}>
+        <T v="mono" c="rgba(255,255,255,0.75)">your number</T>
+        <View style={st.row}>
+          {!intl ? <Text style={st.cc}>+1</Text> : null}
+          <TextInput
+            value={raw}
+            onChangeText={(s) => setRaw(s.startsWith('+') ? s : typeAhead(s))}
+            placeholder="(212) 555-0182"
+            placeholderTextColor="rgba(255,255,255,0.45)"
+            keyboardType="phone-pad"
+            textContentType="telephoneNumber"
+            autoComplete="tel"
+            autoFocus
+            returnKeyType="go"
+            onSubmitEditing={send}
+            selectionColor="#FFFFFF"
+            style={[st.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
+            accessibilityLabel="Phone number"
+          />
+        </View>
+        {err ? <T v="small" c="#FFFFFF" style={{ fontFamily: font.bold }}>{err}</T> : null}
+        <T v="small" c="rgba(255,255,255,0.8)">
+          Your number is your account. It’s how friends find you, and how bets find you before you join.
+          {api.demo ? ' Demo: any number works, the code is 123456.' : ''}
+        </T>
+      </View>
+    </Screen>
+  );
+}
+
+const st = StyleSheet.create({
+  mark: { fontFamily: font.black, fontSize: 84, lineHeight: 76, letterSpacing: -5, color: '#FFFFFF' },
+  tag: { fontFamily: font.heavy, fontSize: 24, lineHeight: 28, letterSpacing: -0.8, color: '#FFFFFF' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 2.5, borderBottomColor: '#FFFFFF', paddingBottom: 6 },
+  cc: { fontFamily: font.black, fontSize: 32, letterSpacing: -1, color: 'rgba(255,255,255,0.6)' },
+  input: { flex: 1, fontFamily: font.black, fontSize: 32, letterSpacing: -1.2, color: '#FFFFFF', height: 52, paddingVertical: 0 },
+});

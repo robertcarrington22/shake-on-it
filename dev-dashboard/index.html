@@ -1,0 +1,821 @@
+<title>Shake On It Control Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Schibsted+Grotesk:wght@500;600;700;800;900&display=swap">
+<style>
+/* Layout: a manager's control room — sticky section rail on the left, one long scrolling board on the right.
+   Live numbers come from the Supabase connector; everything else is the system as built. Same type and orange as the app. */
+:root {
+  --bg: #F3F2EF; --panel: #FFFFFF; --sunk: #E9E7E2; --ink: #0E0D0B; --ink2: #5F5C55; --ink3: #9E9A91; --line: #DAD7D0;
+  --brand: #FF4F17; --brand-soft: #FFE3D8; --good: #0A8F55; --good-soft: #DDF3E8; --todo: #A86A00; --todo-soft: #FCEFD2;
+  --bad: #D2382E; --bad-soft: #FBE1DE; --live: #2C38F2; --live-soft: #E2E4FF;
+  --display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0F0E0C; --panel: #1A1916; --sunk: #24231F; --ink: #F4F2EE; --ink2: #A8A397; --ink3: #6E6A61; --line: #2E2C28;
+  --brand: #FF6332; --brand-soft: #3A1A0E; --good: #35C483; --good-soft: #0E2A1C; --todo: #F2B13C; --todo-soft: #2E220A;
+  --bad: #FF6A60; --bad-soft: #3A1512; --live: #7C88FF; --live-soft: #1A1D45; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0F0E0C; --panel: #1A1916; --sunk: #24231F; --ink: #F4F2EE; --ink2: #A8A397; --ink3: #6E6A61; --line: #2E2C28;
+  --brand: #FF6332; --brand-soft: #3A1A0E; --good: #35C483; --good-soft: #0E2A1C; --todo: #F2B13C; --todo-soft: #2E220A;
+  --bad: #FF6A60; --bad-soft: #3A1512; --live: #7C88FF; --live-soft: #1A1D45; color-scheme: dark; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body { background: var(--bg); color: var(--ink); font: 500 15px/1.5 var(--display); margin: 0; }
+a { color: var(--brand); }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.shell { max-width: 1320px; margin: 0 auto; padding-inline: 20px; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 36px; }
+.rail { position: sticky; top: env(safe-area-inset-top, 0px); align-self: start; height: 100vh; overflow-y: auto; padding-block: 28px; display: grid; align-content: start; gap: 18px; }
+.brand-mark { font: 900 26px/0.95 var(--display); letter-spacing: -0.05em; }
+.brand-mark span { color: var(--brand); }
+.rail nav { display: grid; gap: 2px; }
+.rail a { color: var(--ink2); text-decoration: none; font: 700 14.5px var(--display); padding: 7px 10px; border-radius: 10px; display: flex; justify-content: space-between; align-items: center; }
+.rail a:hover { background: var(--sunk); color: var(--ink); }
+.rail a.on { background: var(--ink); color: var(--bg); }
+.rail a small { font: 500 11px var(--mono); opacity: 0.7; }
+.main { padding-block: 28px 100px; display: grid; gap: 56px; min-width: 0; }
+h1 { font: 900 clamp(36px, 5vw, 56px)/0.95 var(--display); letter-spacing: -0.05em; margin: 0; text-wrap: balance; }
+h2 { font: 900 32px/1.05 var(--display); letter-spacing: -0.04em; margin: 0; text-wrap: balance; }
+h3 { font: 800 17px/1.2 var(--display); letter-spacing: -0.02em; margin: 0; }
+p { margin: 0; }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+.muted { color: var(--ink2); }
+.faint { color: var(--ink3); }
+section { display: grid; gap: 18px; min-width: 0; scroll-margin-top: 16px; }
+.sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.lede { color: var(--ink2); max-width: 70ch; }
+.panel { background: var(--panel); border-radius: 18px; padding: 18px 20px; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 10px; font: 600 12px var(--mono); white-space: nowrap; }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ok { background: var(--good-soft); color: var(--good); }
+.todo { background: var(--todo-soft); color: var(--todo); }
+.bad { background: var(--bad-soft); color: var(--bad); }
+.brandp { background: var(--brand-soft); color: var(--brand); }
+.livep { background: var(--live-soft); color: var(--live); }
+.row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding-block: 11px; border-top: 1px solid var(--line); align-items: start; }
+.row:first-child { border-top: 0; }
+.row .pill { grid-row: span 2; margin-top: 2px; }
+.row p { color: var(--ink2); font-size: 14px; }
+.kv { display: grid; grid-template-columns: minmax(120px, auto) minmax(0, 1fr); gap: 6px 16px; font-size: 14px; }
+.kv dt { color: var(--ink3); font: 500 12.5px var(--mono); padding-top: 2px; }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+pre.mermaid { background: var(--panel); border-radius: 18px; padding: 18px; margin: 0; overflow-x: auto; }
+.scroll { overflow-x: auto; }
+table.t { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table.t th { text-align: left; font: 600 11.5px var(--mono); color: var(--ink3); padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.t td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 13.5px; }
+table.t td.m { font: 500 12.5px var(--mono); white-space: nowrap; }
+table.t td.n { text-align: right; font: 500 12.5px var(--mono); white-space: nowrap; }
+table.t tr.group td { background: var(--sunk); font: 800 13px var(--display); }
+table.t tr:last-child td { border-bottom: 0; }
+
+/* live */
+.livebar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+button.btn { font: 700 13.5px var(--display); border: 1.5px solid var(--line); background: transparent; color: var(--ink); border-radius: 10px; padding: 7px 14px; cursor: pointer; }
+button.btn:hover { border-color: var(--brand); color: var(--brand); }
+button.btn:disabled { opacity: 0.5; cursor: wait; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.kpi { background: var(--panel); border-radius: 16px; padding: 14px 16px; display: grid; gap: 2px; }
+.kpi b { font: 900 34px/1 var(--display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.kpi span { font: 500 12px var(--mono); color: var(--ink3); }
+.stack { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--sunk); }
+.stack i { display: block; height: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 500 12px var(--mono); color: var(--ink2); margin-top: 10px; }
+.legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; background: var(--c); vertical-align: -1px; }
+.feed .ev { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding-block: 9px; border-top: 1px solid var(--line); }
+.feed .ev:first-child { border-top: 0; }
+.feed .ev b { font-weight: 700; }
+.feed .ev .terms { color: var(--ink2); font-size: 13.5px; grid-column: 1 / -1; }
+.empty { color: var(--ink3); font: 500 13px var(--mono); padding-block: 8px; }
+
+/* database */
+.tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.tables h3 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.cols { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 8px; }
+.col { font: 500 11.5px var(--mono); padding: 2px 7px; border-radius: 6px; background: var(--sunk); color: var(--ink2); }
+.col.secret { background: var(--brand-soft); color: var(--brand); }
+.fngroups { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.fn { font: 500 12.5px var(--mono); padding-block: 5px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.fn:first-of-type { border-top: 0; }
+.fn small { display: block; font: 500 12.5px var(--display); color: var(--ink3); }
+
+/* screens */
+.flow-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(190px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+.shot { background: var(--panel); border-radius: 16px; overflow: hidden; display: grid; grid-template-rows: auto 1fr; min-width: 0; margin: 0; }
+.shot button.open { all: unset; cursor: zoom-in; display: block; }
+.shot button.open:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.shot img { width: 100%; aspect-ratio: 480 / 453; object-fit: cover; object-position: top left; display: block; background: var(--sunk); border-bottom: 1px solid var(--line); }
+.shot button.open:hover img { filter: brightness(0.96); }
+.shot .meta { padding: 10px 12px 12px; display: grid; gap: 3px; }
+.shot .meta p { font-size: 13px; color: var(--ink2); line-height: 1.35; }
+.step { font: 600 11px var(--mono); color: var(--brand); }
+.bar { height: 6px; border-radius: 3px; background: var(--brand); min-width: 2px; }
+
+/* lightbox */
+dialog.lb { border: 0; padding: 0; background: transparent; max-width: min(1100px, 100vw - 32px); width: 100%; color: var(--ink); }
+dialog.lb::backdrop { background: rgba(14, 13, 11, 0.72); }
+.lb-card { background: var(--panel); border-radius: 20px; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr); }
+.lb-img { background: var(--sunk); display: grid; place-items: center; max-height: calc(100vh - 80px); overflow: auto; }
+.lb-img img { width: 100%; height: auto; display: block; }
+.lb-side { padding: 20px 22px; display: grid; gap: 12px; align-content: start; }
+.lb-side h3 { font: 900 28px/1.05 var(--display); letter-spacing: -0.04em; }
+.lb-side p { color: var(--ink2); }
+.lb-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+/* runbook */
+.cmd { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--panel); border-radius: 14px; padding: 12px 14px; }
+.cmd code { font: 500 13px var(--mono); overflow-x: auto; white-space: nowrap; display: block; }
+.cmd p { margin-top: 2px; font-size: 13px; color: var(--ink2); }
+
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .rail { position: sticky; height: auto; padding-block: 12px; background: var(--bg); z-index: 5; border-bottom: 1px solid var(--line); margin-inline: -20px; padding-inline: 20px; }
+  .rail nav { grid-auto-flow: column; overflow-x: auto; }
+  .rail a { white-space: nowrap; }
+  .rail .brand-mark, .rail .rail-foot { display: none; }
+  .grid2, .grid3 { grid-template-columns: minmax(0, 1fr); }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lb-card { grid-template-columns: minmax(0, 1fr); }
+  .lb-img { max-height: 60vh; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+
+<div class="shell">
+  <aside class="rail">
+    <div class="brand-mark">Shake<br>on it<span>.</span></div>
+    <nav aria-label="Control room sections" id="railnav">
+      <a href="#overview">Overview <small>live</small></a>
+      <a href="#architecture">Architecture</a>
+      <a href="#backend">Backend</a>
+      <a href="#database">Database <small>live</small></a>
+      <a href="#activity">Activity <small>live</small></a>
+      <a href="#health">Health <small>live</small></a>
+      <a href="#screens">Screens</a>
+      <a href="#lifecycle">Bet lifecycle</a>
+      <a href="#code">Code</a>
+      <a href="#runbook">Runbook</a>
+      <a href="#product">Product</a>
+    </nav>
+    <div class="rail-foot mono faint" id="railStatus">connecting…</div>
+  </aside>
+
+  <main class="main">
+    <!-- ================= OVERVIEW ================= -->
+    <section id="overview">
+      <div class="sec-head">
+        <div style="display:grid;gap:10px">
+          <span class="mono faint">control room · supabase project shake-on-it</span>
+          <h1>Everything running Shake On It, in one place.</h1>
+        </div>
+        <div class="livebar">
+          <span class="pill" id="livePill">connecting</span>
+          <button class="btn" id="refreshBtn" type="button">Refresh</button>
+        </div>
+      </div>
+      <p class="lede" id="liveNote">Live numbers load from your Supabase connector (read-only). Without it, the page shows the last saved snapshot.</p>
+      <div class="kpis" id="kpis"></div>
+      <div class="panel">
+        <div class="sec-head"><h3>Bets by status</h3><span class="mono faint" id="betTotal"></span></div>
+        <div class="stack" id="stack" style="margin-top:12px"></div>
+        <div class="legend" id="legend"></div>
+      </div>
+      <div class="grid2">
+        <div class="panel">
+          <div class="sec-head" style="margin-bottom:6px"><h3>Go-live checklist</h3><span class="mono faint">done · needs you</span></div>
+          <div id="checks"></div>
+        </div>
+        <div class="panel" style="display:grid;gap:14px;align-content:start">
+          <h3>Environment</h3>
+          <dl class="kv">
+            <dt>app</dt><dd>Expo SDK 57 · React Native 0.86 · Expo Router</dd>
+            <dt>mode</dt><dd><span class="pill brandp">demo</span> <span class="muted">EXPO_PUBLIC_DEMO=1 until texting is on</span></dd>
+            <dt>backend</dt><dd>Supabase · zqbqjphxcxgomlmnahza · us-east-1 · free plan</dd>
+            <dt>api url</dt><dd class="mono">https://zqbqjphxcxgomlmnahza.supabase.co</dd>
+            <dt>client key</dt><dd class="mono">publishable (sb_publishable_…) · safe in the app</dd>
+            <dt>database</dt><dd id="dbSize">Postgres 17</dd>
+            <dt>bundle ids</dt><dd class="mono">com.robertcarrington.shakeonit</dd>
+            <dt>deep link</dt><dd class="mono">shakeonit://</dd>
+            <dt>source</dt><dd class="mono">Documents/shake-on-it/{mobile, invite-site, dev-dashboard}</dd>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ARCHITECTURE ================= -->
+    <section id="architecture">
+      <div class="sec-head"><h2>System architecture</h2><span class="mono faint">who talks to whom</span></div>
+      <p class="lede">The phone app talks only to Supabase. Supabase does sign-in, stores everything, enforces every rule, and fans out push notifications through Expo. Friends who aren’t on the app reach a static invite page. Payments hand off to Venmo; the app never touches money.</p>
+<pre class="mermaid">
+flowchart LR
+  subgraph Phone["Phone · Expo app"]
+    ui["Screens"]
+    contacts["Contacts (on device)"]
+    sensors["Accelerometer · haptics"]
+    sms["Text / share sheet"]
+  end
+  subgraph Supabase["Supabase · shake-on-it"]
+    auth["Auth · phone codes"]
+    rpc["Postgres functions (the API)"]
+    db[("Tables · locked")]
+    rt["Realtime · bet_events"]
+    store["Storage · avatars"]
+    cron["pg_cron · daily 10am ET"]
+    net["pg_net · outbound HTTP"]
+  end
+  twilio["Twilio · SMS"]
+  expo["Expo Push"]
+  apns["APNs / FCM"]
+  invite["Invite page · static host"]
+  venmo["Venmo app"]
+  ui -->|"sign in"| auth
+  auth -.->|"needs your creds"| twilio
+  ui -->|"every read and write"| rpc
+  rpc --> db
+  db --> rt -->|"live updates"| ui
+  ui -->|"photo upload"| store
+  contacts -->|"numbers to match only"| rpc
+  db -->|"trigger on each event"| net
+  cron --> net
+  net --> expo --> apns -->|"push"| Phone
+  sms -->|"bet + link"| invite
+  invite -->|"invite_preview (no phones)"| rpc
+  ui -->|"prefilled payment"| venmo
+</pre>
+      <div class="grid2">
+<pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant A as You (maker)
+  participant S as Supabase
+  participant P as Expo Push
+  participant B as Friend (taker)
+  A->>S: create_bet(contact, terms, stakes)
+  S->>S: write bet + "offered" event
+  S->>P: trigger → push to friend
+  P->>B: "Robert wants to bet you"
+  B->>S: respond_bet(shake)
+  S->>P: push to you
+  P->>A: "Clyde shook on it. It’s on."
+  A->>S: call_result(I won)
+  B->>S: confirm_result(yes)
+  B->>S: mark_paid (sent)
+  A->>S: mark_paid (received) → paid
+</pre>
+        <div class="panel" style="display:grid;gap:12px;align-content:start">
+          <h3>Security model</h3>
+          <div class="row"><span class="pill ok">on</span><b>No direct table access</b><p>Signed-in and anonymous users have no SELECT/INSERT/UPDATE/DELETE on bets or profiles. All access is through functions.</p></div>
+          <div class="row"><span class="pill ok">on</span><b>Functions check the caller</b><p>Each action checks who’s asking (auth.uid / your number) and the bet’s state before writing.</p></div>
+          <div class="row"><span class="pill ok">on</span><b>Phone numbers stay on the server</b><p>Responses are stripped. You only ever get your own number and contacts you picked yourself.</p></div>
+          <div class="row"><span class="pill ok">on</span><b>Public means after both shake</b><p>A public bet is invisible to others until accepted. Either side can make it private at any time.</p></div>
+          <div class="row"><span class="pill ok">on</span><b>Photos scoped per person</b><p>Storage policies only let you write inside your own folder.</p></div>
+        </div>
+      </div>
+      <div class="panel scroll" style="padding:6px 8px">
+        <table class="t">
+          <thead><tr><th>service</th><th>job</th><th>status</th><th>cost</th></tr></thead>
+          <tbody>
+            <tr><td><b>Supabase</b></td><td>Auth, Postgres, functions, realtime, storage, cron, outbound HTTP</td><td><span class="pill ok">live</span></td><td class="m">free plan</td></tr>
+            <tr><td><b>Twilio / Twilio Verify</b></td><td>Texts the sign-in code</td><td><span class="pill todo">needs you</span></td><td class="m">~$0.01–0.05 / text</td></tr>
+            <tr><td><b>Expo (EAS)</b></td><td>Builds, push service, project id</td><td><span class="pill todo">needs you</span></td><td class="m">free tier</td></tr>
+            <tr><td><b>Apple / Google</b></td><td>Delivers pushes, hosts the store listing</td><td><span class="pill todo">later</span></td><td class="m">$99/yr · $25 once</td></tr>
+            <tr><td><b>Static host</b></td><td>Serves the invite page</td><td><span class="pill todo">needs you</span></td><td class="m">free</td></tr>
+            <tr><td><b>Venmo</b></td><td>Payments, opened prefilled; app never moves money</td><td><span class="pill ok">no setup</span></td><td class="m">free</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= BACKEND ================= -->
+    <section id="backend">
+      <div class="sec-head"><h2>Backend</h2><span class="mono faint">the API is a set of Postgres functions</span></div>
+      <p class="lede">The app calls these by name (supabase.rpc). Internal helpers (prefixed with an underscore) can’t be called by the app.</p>
+      <div class="fngroups" id="fns"></div>
+      <div class="grid2">
+        <div class="panel" style="display:grid;gap:8px">
+          <h3>Background work</h3>
+          <div class="fn">bet_events_notify<small>trigger · pushes the other side on every bet step</small></div>
+          <div class="fn">bet_events_notify_watchers<small>trigger · pushes watchers when a public bet settles or is paid</small></div>
+          <div class="fn">shake-on-it-daily-reminders · 0 14 * * *<small>cron, 10am ET · settle day, unanswered bets at 2 days, unpaid debts every 3 days</small></div>
+          <div class="fn">pg_net → exp.host/--/api/v2/push/send<small>fire-and-forget push delivery; responses land in net._http_response (see Activity)</small></div>
+        </div>
+        <div class="panel" style="display:grid;gap:8px">
+          <h3>Realtime and storage</h3>
+          <div class="fn">realtime: bet_events, bet_comments<small>the app refetches on each event; bets rows are not broadcast</small></div>
+          <div class="fn">storage: avatars (public read)<small>write only inside avatars/&lt;your id&gt;/</small></div>
+          <div class="fn">auth: phone (SMS)<small>off until Twilio credentials are added</small></div>
+          <div class="fn">public endpoint: invite_preview<small>the only function callable without signing in; returns no phone numbers</small></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= DATABASE ================= -->
+    <section id="database">
+      <div class="sec-head"><h2>Database</h2><span class="mono faint" id="rowsNote">row counts live</span></div>
+<pre class="mermaid">
+erDiagram
+  profiles ||--o{ bets : "makes"
+  profiles ||--o{ bets : "takes"
+  bets ||--o{ bet_events : "history"
+  bets ||--o{ bet_comments : "trash talk"
+  bets ||--o{ bet_watchers : "watched by"
+  profiles ||--o{ bet_watchers : "watches"
+  profiles ||--o{ follows : "follows"
+  profiles ||--o{ push_tokens : "devices"
+  profiles ||--o{ profiles : "referred"
+</pre>
+      <div class="tables" id="tables"></div>
+      <div class="panel" style="display:grid;gap:8px">
+        <div class="sec-head"><h3>Migrations, in order</h3><span class="mono faint" id="migCount"></span></div>
+        <ol class="mono muted" id="migrations" style="margin:0;padding-left:22px;display:grid;gap:3px;grid-template-columns:repeat(auto-fill,minmax(230px,1fr))"></ol>
+      </div>
+    </section>
+
+    <!-- ================= ACTIVITY ================= -->
+    <section id="activity">
+      <div class="sec-head"><h2>Activity</h2><span class="mono faint">latest from the database</span></div>
+      <div class="grid2">
+        <div class="panel feed"><div class="sec-head" style="margin-bottom:6px"><h3>Bet events</h3><span class="mono faint" id="ev24"></span></div><div id="events"></div></div>
+        <div style="display:grid;gap:16px;align-content:start">
+          <div class="panel feed"><h3 style="margin-bottom:6px">Push deliveries</h3><div id="pushes"></div></div>
+          <div class="panel feed"><h3 style="margin-bottom:6px">Daily reminder runs</h3><div id="crons"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= HEALTH ================= -->
+    <section id="health">
+      <div class="sec-head"><h2>Health</h2><span class="mono faint">supabase advisors</span></div>
+      <div class="grid2">
+        <div class="panel"><div class="sec-head" style="margin-bottom:6px"><h3>Security</h3><span class="mono faint" id="secCount"></span></div><div id="secAdv"></div></div>
+        <div class="panel"><div class="sec-head" style="margin-bottom:6px"><h3>Performance</h3><span class="mono faint" id="perfCount"></span></div><div id="perfAdv"></div></div>
+      </div>
+    </section>
+
+    <!-- ================= SCREENS ================= -->
+    <section id="screens">
+      <div class="sec-head"><h2>Screens</h2><span class="mono faint">captured from the demo · click to expand</span></div>
+      <div id="flows" style="display:grid;gap:26px"></div>
+    </section>
+
+    <!-- ================= LIFECYCLE ================= -->
+    <section id="lifecycle">
+      <div class="sec-head"><h2>Bet lifecycle</h2><span class="mono faint">every arrow is a server function</span></div>
+      <div class="grid2">
+<pre class="mermaid">
+stateDiagram-v2
+  direction LR
+  [*] --> offered: create_bet
+  offered --> live: respond_bet / accept_invite
+  offered --> declined: respond_bet / pass_invite
+  offered --> withdrawn: withdraw_bet
+  live --> called: call_result
+  disputed --> called: call_result
+  called --> disputed: confirm_result (no)
+  called --> owed: confirm_result (yes)
+  called --> push: confirm_result (push)
+  owed --> paying: mark_paid (loser)
+  owed --> paid: mark_paid (winner)
+  paying --> paid: mark_paid (winner)
+  paid --> [*]
+  push --> [*]
+</pre>
+        <div class="panel" style="display:grid;gap:10px;align-content:start">
+          <h3>Rules the server enforces</h3>
+          <ul class="muted" style="margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px">
+            <li>Only the person challenged can shake or pass.</li>
+            <li>Only the maker can pull a bet, and only before it’s answered.</li>
+            <li>Either side calls the result; only the other side can confirm or dispute it.</li>
+            <li>The loser marks it sent; only the winner can mark it received.</li>
+            <li>Stakes can be uneven: the loser owes their own side’s stake.</li>
+            <li>Timing is optional: a date, rough words (“this fall”), or none.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= CODE ================= -->
+    <section id="code">
+      <div class="sec-head"><h2>Code</h2><span class="mono faint">shake-on-it/mobile/src · 35 files · ~4,400 lines</span></div>
+<pre class="mermaid">
+flowchart LR
+  subgraph Screens["src/app"]
+    onboarding["welcome · verify · profile · people"]
+    home["home"]
+    newbet["new"]
+    bet["bet/[id]"]
+    social["user/[id] · friends · me"]
+  end
+  subgraph UI["src/components"]
+    poster["Poster · BetRow · FeedRow"]
+    shake["ShakeToAccept · Moment"]
+    kit["ui · Screen · icons"]
+  end
+  subgraph State["src/state"]
+    session["session"]
+    data["data"]
+    appearance["appearance"]
+  end
+  subgraph Lib["src/lib"]
+    api["api"]
+    bets["bets"]
+    device["contacts · push · venmo · invite · phone"]
+  end
+  supa[("Supabase")]
+  demo[("demo.ts")]
+  Screens --> UI
+  Screens --> State
+  State --> api
+  Screens --> device
+  UI --> bets
+  api -->|DEMO=0| supa
+  api -->|DEMO=1| demo
+</pre>
+      <div class="panel scroll" style="padding:6px 8px">
+        <table class="t">
+          <thead><tr><th>file</th><th>what it does</th><th style="text-align:right">lines</th><th style="width:110px"></th></tr></thead>
+          <tbody id="files"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ================= RUNBOOK ================= -->
+    <section id="runbook">
+      <div class="sec-head"><h2>Runbook</h2><span class="mono faint">run from shake-on-it/mobile</span></div>
+      <div style="display:grid;gap:10px" id="cmds"></div>
+      <div class="grid2">
+        <div class="panel" style="display:grid;gap:10px;align-content:start">
+          <h3>Environment variables (.env)</h3>
+          <dl class="kv">
+            <dt>EXPO_PUBLIC_SUPABASE_URL</dt><dd>Project API URL</dd>
+            <dt>EXPO_PUBLIC_SUPABASE_KEY</dt><dd>Publishable key (public by design)</dd>
+            <dt>EXPO_PUBLIC_DEMO</dt><dd>1 = demo data, 0 = real backend</dd>
+            <dt>EXPO_PUBLIC_INVITE_URL</dt><dd>Where the invite page is hosted (empty = no link in texts)</dd>
+          </dl>
+        </div>
+        <div class="panel" style="display:grid;gap:10px;align-content:start">
+          <h3>Changing the database</h3>
+          <ul class="muted" style="margin:0;padding-left:18px;display:grid;gap:6px;font-size:14px">
+            <li>Every change is a named migration (list under Database). Ask Claude to add one; don’t edit tables in the dashboard by hand.</li>
+            <li>The app’s API is the set of functions under Backend. Renaming one breaks the app until <span class="mono">src/lib/api.ts</span> is updated.</li>
+            <li>After any change, check Health: the security advisor should only list the intended app functions.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 style="margin-bottom:6px">Known gaps</h3>
+        <div class="row"><span class="pill todo">later</span><b>Comments refresh by polling</b><p>The bet page re-reads the thread every 8 seconds instead of listening live.</p></div>
+        <div class="row"><span class="pill todo">later</span><b>Shake and hold untested on a phone</b><p>The accelerometer and press-and-hold need a real device.</p></div>
+        <div class="row"><span class="pill todo">later</span><b>Invite texts have no link yet</b><p>Until the invite page is hosted and EXPO_PUBLIC_INVITE_URL is set.</p></div>
+        <div class="row"><span class="pill todo">info</span><b>Unused-index notices</b><p>Expected with no traffic yet; the indexes back follows, comments and watchers once people use them.</p></div>
+      </div>
+    </section>
+
+    <!-- ================= PRODUCT ================= -->
+    <section id="product">
+      <div class="sec-head"><h2>Product</h2><span class="mono faint">decisions, ideas on the shelf</span></div>
+      <div class="grid2">
+        <div class="panel">
+          <h3 style="margin-bottom:6px">Decisions made</h3>
+          <div id="decisions"></div>
+        </div>
+        <div class="panel">
+          <h3 style="margin-bottom:6px">Monetization ideas (not built)</h3>
+          <div id="money"></div>
+        </div>
+      </div>
+      <div class="panel" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <span class="pill brandp">back pocket</span>
+        <b style="font:900 22px var(--display);letter-spacing:-0.03em">Bet your friends, not the book.</b>
+        <span class="muted">Reserved slogan. Not in the app until you say so. Live tagline: “Friendly bets, on the record.”</span>
+      </div>
+    </section>
+  </main>
+</div>
+
+<dialog class="lb" id="lb" aria-label="Screen preview">
+  <div class="lb-card">
+    <div class="lb-img"><img id="lbImg" alt=""></div>
+    <div class="lb-side">
+      <div class="lb-top"><span class="step" id="lbStep"></span><button class="btn" id="lbClose" type="button">Close</button></div>
+      <h3 id="lbName"></h3>
+      <span class="mono faint" id="lbRoute"></span>
+      <span class="mono" id="lbFile"></span>
+      <p id="lbDesc"></p>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <button class="btn" id="lbPrev" type="button" aria-label="Previous screen">← Previous</button>
+        <button class="btn" id="lbNext" type="button" aria-label="Next screen">Next →</button>
+      </div>
+      <span class="mono faint">arrow keys to step · esc to close</span>
+    </div>
+  </div>
+</dialog>
+
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (id) => document.getElementById(id);
+const PROJECT = 'zqbqjphxcxgomlmnahza';
+const SERVER = 'Supabase';
+
+/* ---------- static content ---------- */
+const CHECKS = [
+  ['ok', 'Database, rules and server functions', '14 migrations. Every write checks who’s asking and the bet’s state.'],
+  ['ok', 'Invite accept / pass', 'Tested: hidden until accepted, wrong number refused, first-time accept creates the profile.'],
+  ['ok', 'Phone numbers locked down', 'Verified with a rolled-back two-person test.'],
+  ['ok', 'Push sending + daily reminders', 'Triggers and a 10am ET job, ready once devices register.'],
+  ['ok', 'Demo mode', 'Sample world with auto-replies. Any number, code 123456.'],
+  ['todo', 'Text-message sign-in', 'Supabase → Auth → Phone, add Twilio credentials, then EXPO_PUBLIC_DEMO=0.'],
+  ['todo', 'Expo project + dev build', 'eas login, eas init, then a dev build (Expo Go can’t get real pushes).'],
+  ['todo', 'Invite page hosted', 'Deploy shake-on-it/invite-site; set EXPO_PUBLIC_INVITE_URL.'],
+  ['todo', 'Store listings', 'App Store ($99/yr) and Play ($25) once you’re ready to ship.'],
+];
+$('checks').innerHTML = CHECKS.map(([s, t, d]) => `<div class="row"><span class="pill ${s}">${s === 'ok' ? 'done' : 'you'}</span><b>${t}</b><p>${d}</p></div>`).join('');
+
+const FNS = [
+  ['Reads', [['my_bets', 'your bets, phone-free'], ['feed', 'friends’ public bets'], ['bet_view', 'one bet + thread + watchers'], ['user_profile', 'record, followers, public bets'], ['people', 'names, photos; Venmo only for people you bet'], ['my_profile', 'you'], ['search_people', 'by name'], ['match_contacts', 'which of your contacts are here'], ['my_follows · my_referrals', ''], ['leaderboard', 'you + people you follow · record, net $, pays up, action · 5-wins-per-opponent cap']]],
+  ['Bet actions', [['create_bet', 'from your contacts'], ['create_bet_for_user', 'someone found on the app (number never returned)'], ['respond_bet', 'shake or pass · taker only'], ['withdraw_bet', 'maker only, before answered'], ['call_result', 'either side'], ['confirm_result', 'the other side only'], ['mark_paid', 'loser: sent · winner: received'], ['set_visibility', 'private anytime; public = maker, before answered'], ['set_settle_label', 'rough timing'], ['log_nudge', 'reminder ping']]],
+  ['Social', [['set_follow · follow_many', 'push “X followed you”'], ['set_watch', 'hear when it settles'], ['add_comment', 'notifies both sides']]],
+  ['Profile and devices', [['save_profile', 'name + photo; records who referred you'], ['set_venmo', ''], ['claim_waiting_bets', 'attach bets waiting on your number; pings the maker'], ['register_push_token · unregister_push_token', ''], ['my_phone', 'your own number only']]],
+  ['Invite page', [['invite_preview', 'no sign-in · what the page shows; no phone numbers'], ['pass_invite', 'no sign-in · one-tap pass; pings the maker “Clyde passed”'], ['accept_invite', 'after a text code to the invited number · creates their profile, shakes, credits the referral']]],
+];
+$('fns').innerHTML = FNS.map(([g, fs]) => `<div class="panel"><h3 style="margin-bottom:8px">${g}</h3>${fs.map(([f, d]) => `<div class="fn">${f}${d ? `<small>${d}</small>` : ''}</div>`).join('')}</div>`).join('');
+
+const TABLES = [
+  ['bets', 'the bet itself', ['id', 'maker_id', 'taker_id', 'taker_name', 'terms', 'maker_call', 'taker_call', 'stakes', 'taker_stakes', 'stakes_kind', 'settle_by', 'settle_label', 'status', 'outcome', 'visibility', 'called_by', 'invite_code', 'accepted_at', 'called_at', 'settled_at', 'paid_at'], ['maker_phone', 'taker_phone', 'taker_phone_entered']],
+  ['profiles', 'one per person', ['id', 'name', 'avatar_url', 'venmo', 'referred_by', 'created_at'], ['phone']],
+  ['bet_events', 'history, live updates, push', ['id', 'bet_id', 'actor_id', 'kind', 'outcome', 'created_at'], []],
+  ['bet_comments', 'trash talk', ['id', 'bet_id', 'author_id', 'body', 'created_at'], []],
+  ['bet_watchers', 'who’s watching', ['bet_id', 'user_id', 'created_at'], []],
+  ['follows', 'the social graph', ['follower_id', 'followee_id', 'created_at'], []],
+  ['push_tokens', 'devices to notify', ['token', 'user_id', 'platform', 'updated_at'], []],
+];
+function renderTables(rows) {
+  $('tables').innerHTML = TABLES.map(([t, d, cols, secret]) => {
+    const n = rows && rows[t] != null ? `${Number(rows[t]).toLocaleString()} rows` : d;
+    return `<div class="panel"><h3>${t}<span class="mono faint">${n}</span></h3><p class="muted" style="font-size:13px">${d}</p><div class="cols">${
+      cols.map((c) => `<span class="col">${c}</span>`).join('')}${secret.map((c) => `<span class="col secret" title="never returned to the app">${c}</span>`).join('')}</div></div>`;
+  }).join('') + `<div class="panel" style="display:grid;align-content:center;gap:6px"><span class="col secret" style="justify-self:start">orange columns</span><span class="muted" style="font-size:13.5px">never leave the server.</span></div>`;
+}
+function renderMigrations(list) {
+  $('migrations').innerHTML = list.map((m) => `<li>${esc(m)}</li>`).join('');
+  $('migCount').textContent = `${list.length} applied`;
+}
+
+const FLOWS = [
+  ['Onboarding', [
+    ['welcome', 'Welcome', '/welcome', 'welcome.tsx', 'Phone number on the orange field. Your number is your account.'],
+    ['profile', 'Profile', '/profile', 'profile.tsx', 'Photo, display name, optional Venmo. Also Edit profile.'],
+    ['follow', 'Find your people', '/people', 'people.tsx', 'Sync contacts, follow everyone already here, turn on notifications.'],
+  ]],
+  ['Home', [
+    ['home', 'Yours', '/home', 'home.tsx', 'The tab as sentences, your record, then Your move, Collect, Live, Waiting, Done.'],
+    ['feed', 'Friends', '/home', 'home.tsx', 'Public bets from people you follow, with watchers and replies.'],
+    ['board-record', 'Board · Record', '/home', 'Leaderboard.tsx', 'Friends-only standings. Your row highlighted; hot streak on top.'],
+    ['board-cash', 'Board · $ Won', '/home', 'Leaderboard.tsx', 'Net winnings on cash bets. Only people who are up appear.'],
+  ]],
+  ['Make a bet · 4 steps', [
+    ['new-who', 'Who', '/new', 'new.tsx', 'Usual suspects, then contacts. Nobody types a number.'],
+    ['new-search', 'Search contacts', '/new', 'new.tsx', 'Filters your synced contacts. Off-app friends get a text.'],
+    ['new-what', 'The bet · yes / no', '/new', 'new.tsx', 'Write the claim. Yes is pre-picked; they get the other side.'],
+    ['new-sides', 'Different sides', '/new', 'new.tsx', 'Escape hatch for over/under or matchups.'],
+    ['new-stakes', 'Stakes', '/new', 'new.tsx', 'Even, or different odds: you risk X to win Y.'],
+    ['new-review', 'Review', '/new', 'new.tsx', 'The poster, optional timing, public or private.'],
+    ['new-sent', 'Sent', '/new', 'new.tsx', 'Shows the invite text and lets you text or share it.'],
+  ]],
+  ['Bets and people', [
+    ['bet-live', 'Bet page · yours', '/bet/[id]', 'bet/[id].tsx', 'Full-color poster with the one action that’s your move.'],
+    ['bet-spectator', 'Bet page · watching', '/bet/[id]', 'bet/[id].tsx', 'Friends see watchers, trash talk and a Watch button.'],
+    ['user', 'Someone’s profile', '/user/[id]', 'user/[id].tsx', 'Record, followers, public bets. Follow or bet them.'],
+    ['me', 'You', '/me', 'me.tsx', 'Record, head to head, settings.'],
+  ]],
+];
+const ALL = [];
+$('flows').innerHTML = FLOWS.map(([group, shots]) => `<div style="display:grid;gap:10px"><h3>${group}</h3><div class="flow-row">${shots.map(([img, name, route, file, desc]) => {
+  const i = ALL.push({ img, name, route, file, desc, group }) - 1;
+  return `<figure class="shot"><button class="open" type="button" data-shot="${i}" aria-label="Expand the ${name} screen"><img src="shots/${img}.jpg" alt="${name} screen" loading="lazy"></button>
+    <figcaption class="meta"><span class="step">${String(i + 1).padStart(2, '0')} · ${route}</span><b>${name}</b><span class="mono faint">${file}</span><p>${desc}</p></figcaption></figure>`;
+}).join('')}</div></div>`).join('');
+
+const lb = $('lb');
+let cur = 0;
+function showShot(i) {
+  cur = (i + ALL.length) % ALL.length;
+  const s = ALL[cur];
+  $('lbImg').src = `shots/${s.img}.jpg`; $('lbImg').alt = `${s.name} screen`;
+  $('lbStep').textContent = `${String(cur + 1).padStart(2, '0')} of ${ALL.length} · ${s.group}`;
+  $('lbName').textContent = s.name; $('lbRoute').textContent = s.route;
+  $('lbFile').textContent = 'src/app/' + s.file; $('lbDesc').textContent = s.desc;
+}
+$('flows').addEventListener('click', (e) => {
+  const b = e.target.closest('button.open'); if (!b) return;
+  showShot(+b.dataset.shot);
+  if (typeof lb.showModal === 'function') lb.showModal(); else lb.setAttribute('open', '');
+});
+$('lbPrev').addEventListener('click', () => showShot(cur - 1));
+$('lbNext').addEventListener('click', () => showShot(cur + 1));
+$('lbClose').addEventListener('click', () => lb.close());
+lb.addEventListener('click', (e) => { if (e.target === lb) lb.close(); });
+lb.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') { e.preventDefault(); showShot(cur + 1); }
+  if (e.key === 'ArrowLeft') { e.preventDefault(); showShot(cur - 1); }
+});
+
+const FILES = [
+  ['src/app · screens', [['_layout.tsx', 90, 'Fonts, providers, sign-in guard, push registration, notification taps'], ['index.tsx', 9, 'Routes you to welcome, profile or home'], ['welcome.tsx', 81, 'Phone number entry'], ['verify.tsx', 116, '6-digit code'], ['profile.tsx', 132, 'Photo, name, Venmo'], ['people.tsx', 151, 'Contacts sync, follow all, notifications'], ['home.tsx', 205, 'Yours / Friends'], ['new.tsx', 525, 'Four-step bet flow, review, invite'], ['bet/[id].tsx', 409, 'Bet page: actions, Venmo, watch, trash talk, history'], ['user/[id].tsx', 94, 'Another person’s profile'], ['friends.tsx', 134, 'Search, follow, invite'], ['me.tsx', 179, 'Your profile, record, settings']]],
+  ['src/components', [['ui.tsx', 174, 'Type scale, buttons, monograms, option rows, fields'], ['ShakeToAccept.tsx', 156, 'Shake or hold to accept'], ['Poster.tsx', 101, 'The bet on a color field'], ['FeedRow.tsx', 62, 'A friend’s bet in the feed'], ['BetRow.tsx', 42, 'One of your bets in a list'], ['Screen.tsx', 49, 'Page frame, back/close'], ['icons.tsx', 48, 'SVG icons'], ['Moment.tsx', 41, '“It’s on.” / “Paid up.”']]],
+  ['src/state', [['data.tsx', 204, 'Bets, contacts sync, follows, names, photos'], ['session.tsx', 50, 'Signed-in user and profile'], ['appearance.tsx', 33, 'Light default, Dark option']]],
+  ['src/lib', [['demo.ts', 449, 'In-memory backend for demo mode'], ['api.ts', 182, 'One interface over Supabase or the demo'], ['bets.ts', 173, 'A bet from your side: status, stakes, timing'], ['types.ts', 123, 'Shared types'], ['theme.ts', 100, 'Palette, fonts, color fields'], ['push.ts', 78, 'Push permission and tokens'], ['invite.ts', 39, 'Invite link and text'], ['contacts.ts', 36, 'Read the address book'], ['venmo.ts', 30, 'Open Venmo prefilled'], ['phone.ts', 27, 'Phone parsing'], ['supabase.ts', 22, 'Supabase client'], ['localPush.ts', 14, 'Demo notifications']]],
+];
+$('files').innerHTML = FILES.map(([g, rows]) => `<tr class="group"><td colspan="4">${g}</td></tr>` + rows.map(([p, l, d]) =>
+  `<tr><td class="m">${p}</td><td>${d}</td><td class="n">${l}</td><td><div class="bar" style="width:${Math.max(3, Math.round(100 * l / 525))}%"></div></td></tr>`).join('')).join('');
+
+const CMDS = [
+  ['npx expo start', 'Run the app; scan with Expo Go.'],
+  ['npx tsc --noEmit', 'Typecheck everything.'],
+  ['npx eas-cli@latest login', 'Push step 1: sign in to Expo.'],
+  ['npx eas-cli@latest init', 'Push step 2: create the Expo project.'],
+  ['npx eas-cli@latest build --profile development --platform android', 'Push step 3: a build that receives real pushes.'],
+];
+$('cmds').innerHTML = CMDS.map(([c, d], i) => `<div class="cmd"><div style="min-width:0"><code id="cmd${i}">${c}</code><p>${d}</p></div><button class="btn" type="button" data-i="${i}">Copy</button></div>`).join('');
+$('cmds').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  try { await navigator.clipboard.writeText(CMDS[+b.dataset.i][0]); b.textContent = 'Copied'; }
+  catch { const r = document.createRange(); r.selectNodeContents($('cmd' + b.dataset.i)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+  setTimeout(() => (b.textContent = 'Copy'), 1500);
+});
+
+const DECISIONS = [
+  ['Phone number is the account', 'Sign in by text code; bets can target someone before they join.'],
+  ['Nobody types a number', 'Bets and invites only pick from synced contacts.'],
+  ['Four-step bet flow', 'Who → bet (yes/no) → stakes → review. No “when” page; timing is optional.'],
+  ['Odds read like a line', '“You risk $25 to win $10.”'],
+  ['Public only after both shake', 'Either side can go private anytime.'],
+  ['Invitees accept or pass', 'From the invite link (accept needs a code to their number) or the app; new users land on the bet.'],
+  ['“Would have” until accepted', 'Nobody “says” a side before they shake.'],
+  ['Friends-only leaderboard', 'Record, $ Won (net only), Pays up, Action. Nobody shown below zero or at the bottom of a losing list.'],
+  ['Handshake logo', 'Two cuffs, two hands, fingers wrapped over. Source: mobile/assets/brand/make-icons.js'],
+  ['Light by default', 'Dark is an opt-in under Settings.'],
+  ['The app never moves money', 'Venmo opens prefilled; the winner confirms receipt.'],
+];
+$('decisions').innerHTML = DECISIONS.map(([t, d]) => `<div class="row"><span class="pill ok">set</span><b>${t}</b><p>${d}</p></div>`).join('');
+const MONEY = [
+  ['Plus subscription', '~$3.99/mo: unlimited live bets, groups, full stats.'],
+  ['Leagues and groups', '~$10 per group per season.'],
+  ['Gift-card payouts', 'Loser buys the dinner/drinks stake in-app; 2–5% margin.'],
+  ['Sponsored stakes', 'Venues and brands as the stake, clearly labeled.'],
+  ['Sportsbook referrals', 'High money, high risk; small separate test only.'],
+  ['Never', 'Taking a cut of cash bets (that’s bookmaking).'],
+];
+$('money').innerHTML = MONEY.map(([t, d]) => `<div class="row"><span class="pill ${t === 'Never' ? 'bad' : 'todo'}">${t === 'Never' ? 'no' : 'idea'}</span><b>${t}</b><p>${d}</p></div>`).join('');
+
+/* ---------- live data ---------- */
+const STATUS_COLORS = { offered: 'var(--todo)', live: 'var(--live)', called: 'var(--brand)', disputed: 'var(--bad)', owed: 'var(--good)', paying: 'var(--good)', paid: 'var(--ink3)', push: 'var(--ink3)', declined: 'var(--line)', withdrawn: 'var(--line)' };
+const SNAPSHOT_SQL = `select json_build_object(
+  'generated_at', now(), 'users', (select count(*) from public.profiles), 'signins', (select count(*) from auth.users),
+  'new_users_7d', (select count(*) from public.profiles where created_at > now() - interval '7 days'),
+  'referred', (select count(*) from public.profiles where referred_by is not null),
+  'venmo_linked', (select count(*) from public.profiles where venmo is not null),
+  'bets_total', (select count(*) from public.bets), 'bets_7d', (select count(*) from public.bets where created_at > now() - interval '7 days'),
+  'by_status', (select coalesce(json_object_agg(status, n), '{}'::json) from (select status, count(*) n from public.bets group by status) s),
+  'public_bets', (select count(*) from public.bets where visibility = 'public'),
+  'uneven_bets', (select count(*) from public.bets where taker_stakes is not null),
+  'waiting_on_invites', (select count(*) from public.bets where taker_id is null and status = 'offered'),
+  'follows', (select count(*) from public.follows), 'comments', (select count(*) from public.bet_comments),
+  'watchers', (select count(*) from public.bet_watchers), 'push_devices', (select count(*) from public.push_tokens),
+  'events_24h', (select count(*) from public.bet_events where created_at > now() - interval '1 day'),
+  'recent_events', (select coalesce(json_agg(x), '[]'::json) from (select e.kind, e.outcome, e.created_at, b.terms, b.visibility, split_part(p.name, ' ', 1) as actor
+     from public.bet_events e join public.bets b on b.id = e.bet_id left join public.profiles p on p.id = e.actor_id order by e.created_at desc limit 25) x),
+  'cron_runs', (select coalesce(json_agg(x), '[]'::json) from (select status, start_time, end_time, left(return_message, 120) as message from cron.job_run_details order by start_time desc limit 8) x),
+  'push_responses', (select coalesce(json_agg(x), '[]'::json) from (select status_code, created, left(coalesce(error_msg, content::text, ''), 140) as detail from net._http_response order by created desc limit 8) x),
+  'db_size', pg_size_pretty(pg_database_size(current_database())),
+  'table_rows', (select json_object_agg(relname, n_live_tup) from pg_stat_user_tables where schemaname = 'public'),
+  'migrations', (select json_agg(name order by version) from supabase_migrations.schema_migrations)
+) as snapshot`;
+
+// Last saved snapshot (Oct 1, 2026, 7:19pm ET) — shown when the connector isn't available.
+const SAVED = { generated_at: '2026-10-01T23:19:11Z', users: 0, signins: 0, new_users_7d: 0, referred: 0, venmo_linked: 0, bets_total: 0, bets_7d: 0, by_status: {},
+  public_bets: 0, uneven_bets: 0, waiting_on_invites: 0, follows: 0, comments: 0, watchers: 0, push_devices: 0, events_24h: 0, recent_events: [], cron_runs: [], push_responses: [],
+  db_size: '11 MB', table_rows: { profiles: 0, bets: 0, bet_events: 0, push_tokens: 0, follows: 0, bet_watchers: 0, bet_comments: 0 },
+  migrations: ['core_schema', 'push_notifications', 'profile_photos', 'social_layer', 'uneven_stakes', 'venmo_handle', 'invites_and_referrals', 'bet_by_profile', 'close_phone_leak', 'rough_settle_dates', 'drop_unused_is_party', 'accept_or_pass_from_invite', 'leaderboard', 'leaderboard_cap_keeps_biggest'] };
+const SAVED_ADV = {
+  security: [{ level: 'WARN', title: 'Signed-in users can run security-definer functions', count: 31, note: 'Intended: these are the app’s API, and each checks the caller.' },
+             { level: 'INFO', title: 'Tables with RLS on and no policies', count: 5, note: 'Intended: tables are reachable only through functions.' }],
+  performance: [{ level: 'INFO', title: 'Unused indexes', count: 7, note: 'Expected with no traffic yet.' }],
+};
+
+const when = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+const KIND = { offered: 'made a bet', shook: 'shook on it', declined: 'passed', withdrawn: 'pulled a bet', called: 'called it', confirmed: 'confirmed', disputed: 'disputed', paid: 'said they paid', received: 'confirmed payment', nudged: 'nudged' };
+
+function render(s, live) {
+  const k = [
+    ['people', s.users, `${s.new_users_7d} new this week`], ['bets', s.bets_total, `${s.bets_7d} this week`],
+    ['owed right now', (s.by_status.owed || 0) + (s.by_status.paying || 0), 'settled, not paid'], ['live', (s.by_status.live || 0) + (s.by_status.called || 0) + (s.by_status.disputed || 0), 'shaken, not settled'],
+    ['waiting on invites', s.waiting_on_invites, 'bets sent to non-users'], ['referred signups', s.referred, 'joined from a bet'],
+    ['follows · comments', `${s.follows} · ${s.comments}`, `${s.watchers} watching`], ['push devices', s.push_devices, `${s.venmo_linked} Venmo linked`],
+  ];
+  $('kpis').innerHTML = k.map(([l, n, sub]) => `<div class="kpi"><span>${l}</span><b>${esc(n)}</b><span>${esc(sub)}</span></div>`).join('');
+  const total = Object.values(s.by_status).reduce((a, b) => a + b, 0);
+  $('betTotal').textContent = `${total} total · ${s.public_bets} public · ${s.uneven_bets} with odds`;
+  $('stack').innerHTML = total ? Object.entries(s.by_status).map(([st, n]) => `<i style="width:${(100 * n) / total}%;background:${STATUS_COLORS[st] || 'var(--ink3)'}" title="${esc(st)}: ${n}"></i>`).join('') : '';
+  $('legend').innerHTML = total ? Object.entries(s.by_status).map(([st, n]) => `<span style="--c:${STATUS_COLORS[st] || 'var(--ink3)'}">${esc(st)} ${n}</span>`).join('') : '<span class="faint">No bets yet. Numbers appear once real people sign up (after texting is turned on).</span>';
+  $('dbSize').textContent = `Postgres 17 · ${s.db_size}`;
+  renderTables(s.table_rows);
+  renderMigrations(s.migrations || SAVED.migrations);
+  $('rowsNote').textContent = live ? `row counts as of ${when(s.generated_at)}` : `saved ${when(s.generated_at)}`;
+  $('ev24').textContent = `${s.events_24h} in 24h`;
+  $('events').innerHTML = s.recent_events.length ? s.recent_events.map((e) => `<div class="ev"><span><b>${esc(e.actor || 'Someone')}</b> ${esc(KIND[e.kind] || e.kind)}${e.outcome ? ` <span class="faint">(${esc(e.outcome)})</span>` : ''}</span><span class="mono faint">${when(e.created_at)}</span><span class="terms">“${esc(e.terms)}”${e.visibility === 'private' ? ' · private' : ''}</span></div>`).join('')
+    : '<div class="empty">No events yet. Every shake, call and payment shows up here.</div>';
+  $('pushes').innerHTML = s.push_responses.length ? s.push_responses.map((p) => `<div class="ev"><span><span class="pill ${p.status_code >= 200 && p.status_code < 300 ? 'ok' : 'bad'}">${esc(p.status_code ?? 'err')}</span></span><span class="mono faint">${when(p.created)}</span><span class="terms mono">${esc(p.detail)}</span></div>`).join('')
+    : '<div class="empty">No pushes sent yet. They start once a device registers (needs the Expo dev build).</div>';
+  $('crons').innerHTML = s.cron_runs.length ? s.cron_runs.map((c) => `<div class="ev"><span><span class="pill ${c.status === 'succeeded' ? 'ok' : 'bad'}">${esc(c.status)}</span></span><span class="mono faint">${when(c.start_time)}</span>${c.message ? `<span class="terms mono">${esc(c.message)}</span>` : ''}</div>`).join('')
+    : '<div class="empty">No runs yet. First run: next 10am ET (14:00 UTC).</div>';
+}
+
+function renderAdvisors(which, items, live) {
+  const el = $(which === 'security' ? 'secAdv' : 'perfAdv');
+  const count = $(which === 'security' ? 'secCount' : 'perfCount');
+  count.textContent = live ? 'live' : 'saved';
+  el.innerHTML = items.length ? items.map((a) => `<div class="row"><span class="pill ${a.level === 'ERROR' ? 'bad' : a.level === 'WARN' ? 'todo' : 'livep'}">${esc(a.level.toLowerCase())}</span><b>${esc(a.title)}${a.count ? ` · ${a.count}` : ''}</b><p>${esc(a.note || '')}</p></div>`).join('')
+    : '<div class="empty">No findings.</div>';
+}
+const NOTES = {
+  authenticated_security_definer_function_executable: 'Intended: these are the app’s API, and each checks the caller.',
+  rls_enabled_no_policy: 'Intended: these tables are reachable only through functions.',
+  unused_index: 'Expected until there is real traffic.',
+};
+function advisorItems(payload) {
+  const p = payload && payload.result ? payload.result : payload;
+  const lints = (p && p.lints) || [];
+  return lints.map((l) => ({ level: l.level || 'INFO', title: l.title || l.name, count: l.count || (l.findings ? l.findings.length : 0), note: NOTES[l.name] || l.description || '' }));
+}
+function parseSql(payload) {
+  const text = typeof payload === 'string' ? payload : payload && typeof payload.result === 'string' ? payload.result : JSON.stringify(payload);
+  const m = text.match(/<untrusted-data-[\w-]+>\s*([\s\S]*?)\s*<\/untrusted-data/);
+  const rows = JSON.parse(m ? m[1] : text);
+  return (Array.isArray(rows) ? rows[0] : rows).snapshot;
+}
+function fixFor(err) {
+  switch (err && err.code) {
+    case 'server_not_connected': return 'Add the Supabase connector in claude.ai Settings → Connectors to see live numbers.';
+    case 'needs_reauth': return 'Reconnect Supabase in claude.ai Settings → Connectors.';
+    case 'not_in_manifest': return 'Supabase is turned off for this page. Allow it from the page’s connector prompt to see live numbers.';
+    case 'selection_required': return 'Choose which Supabase connector to use when the page asks.';
+    case 'blocked_by_policy': case 'approval_required': return 'Your organization blocks this connector here.';
+    case 'tool_error': return 'Supabase answered with an error: ' + (err.message || '');
+    default: return 'Couldn’t reach Supabase just now. Try Refresh in a moment.';
+  }
+}
+function setStatus(kind, text) {
+  const pill = $('livePill');
+  pill.className = 'pill ' + (kind === 'live' ? 'ok' : kind === 'loading' ? 'livep' : 'todo');
+  pill.textContent = kind === 'live' ? 'live' : kind === 'loading' ? 'loading' : 'saved snapshot';
+  $('railStatus').textContent = text;
+}
+
+render(SAVED, false);
+renderAdvisors('security', SAVED_ADV.security, false);
+renderAdvisors('performance', SAVED_ADV.performance, false);
+setStatus('saved', 'showing saved snapshot');
+
+let mcp = null;
+async function refresh() {
+  if (!mcp) return;
+  const btn = $('refreshBtn');
+  btn.disabled = true;
+  setStatus('loading', 'loading live data…');
+  const call = (tool, input) => mcp.callTool(SERVER, tool, input, { cache: false }).then((r) => r.payload ?? r);
+  const [snap, sec, perf] = await Promise.allSettled([
+    call('execute_sql', { project_id: PROJECT, query: SNAPSHOT_SQL }),
+    call('get_advisors', { project_id: PROJECT, type: 'security' }),
+    call('get_advisors', { project_id: PROJECT, type: 'performance' }),
+  ]);
+  let ok = 0, firstErr = null;
+  if (snap.status === 'fulfilled') {
+    try { render(parseSql(snap.value), true); ok++; } catch (e) { firstErr = firstErr || { code: 'tool_error', message: 'unexpected response shape' }; }
+  } else firstErr = snap.reason;
+  if (sec.status === 'fulfilled') { renderAdvisors('security', advisorItems(sec.value), true); ok++; } else firstErr = firstErr || sec.reason;
+  if (perf.status === 'fulfilled') { renderAdvisors('performance', advisorItems(perf.value), true); ok++; } else firstErr = firstErr || perf.reason;
+  if (ok === 3) { setStatus('live', 'live · ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })); $('liveNote').textContent = 'Live from your Supabase project, read-only. Press Refresh for the latest.'; }
+  else { setStatus(ok ? 'live' : 'saved', ok ? 'partly live' : 'showing saved snapshot'); $('liveNote').textContent = fixFor(firstErr); }
+  btn.disabled = false;
+}
+$('refreshBtn').addEventListener('click', refresh);
+(async () => {
+  try { mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null; } catch { mcp = null; }
+  if (!mcp) { $('refreshBtn').disabled = true; $('liveNote').textContent = 'Live numbers need this page open in Claude with the Supabase connector. Showing the last saved snapshot.'; return; }
+  refresh();
+})();
+
+/* ---------- rail highlight ---------- */
+const links = [...document.querySelectorAll('#railnav a')];
+const io = new IntersectionObserver((entries) => {
+  entries.forEach((en) => {
+    if (!en.isIntersecting) return;
+    links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + en.target.id));
+  });
+}, { rootMargin: '-20% 0px -70% 0px' });
+document.querySelectorAll('main section').forEach((s) => io.observe(s));
+</script>

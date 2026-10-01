@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shake On It</title>
+<meta name="description" content="Friendly bets, on the record.">
+<meta property="og:title" content="You’ve been bet.">
+<meta property="og:description" content="Open it to see the bet, then accept or pass.">
+<meta name="theme-color" content="#FF4F17">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Schibsted+Grotesk:wght@500;700;800;900&display=swap">
+<style>
+/* The page a friend lands on from a bet text. Same language as the app: one orange field,
+   the bet as a sentence, the ledger in mono. They accept (after proving it's their number) or pass, right here. */
+:root {
+  --brand: #FF4F17; --ink: #0E0D0B; --white: #FFFFFF; --soft: rgba(255,255,255,.78); --rule: rgba(255,255,255,.35); --glass: rgba(255,255,255,.16);
+  --display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--brand); color: var(--white); font: 500 17px/1.4 var(--display); -webkit-font-smoothing: antialiased; }
+main { max-width: 520px; margin: 0 auto; min-height: 100svh; padding: calc(28px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 26px; }
+.mark { font: 900 22px/1 var(--display); letter-spacing: -.04em; }
+.mono { font: 500 13px/1.4 var(--mono); color: var(--soft); }
+.who { display: flex; align-items: center; gap: 12px; }
+.av { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,.2); display: grid; place-items: center;
+  font: 900 20px var(--display); object-fit: cover; flex: none; }
+h1 { margin: 0; font: 900 clamp(40px, 11vw, 56px)/.96 var(--display); letter-spacing: -.05em; text-wrap: balance; }
+h2 { margin: 0; font: 900 34px/1 var(--display); letter-spacing: -.04em; }
+.lead { font: 800 22px/1.2 var(--display); letter-spacing: -.02em; margin: 0; }
+.rule { height: 2px; background: var(--rule); border: 0; margin: 0; }
+.row { display: grid; gap: 2px; }
+.big { font: 900 28px/1.1 var(--display); letter-spacing: -.035em; }
+.odds { display: flex; gap: 36px; flex-wrap: wrap; }
+.actions { margin-top: auto; display: grid; gap: 10px; }
+.btn { display: flex; align-items: center; justify-content: center; height: 60px; border-radius: 22px; text-decoration: none; border: 0; width: 100%;
+  font: 800 18px var(--display); letter-spacing: -.02em; cursor: pointer; }
+.btn.paper { background: var(--white); color: var(--ink); }
+.btn.glass { background: var(--glass); color: var(--white); }
+.btn.ghost { background: transparent; color: var(--white); height: 48px; }
+.btn[aria-disabled="true"], .btn:disabled { opacity: .55; pointer-events: none; }
+.btn:focus-visible, input:focus-visible { outline: 3px solid var(--white); outline-offset: 3px; }
+.small { font-size: 14px; color: var(--soft); text-align: center; margin: 0; }
+.field { display: grid; gap: 4px; }
+.field input { font: 900 26px var(--display); letter-spacing: -.04em; color: var(--white); background: transparent; border: 0; border-bottom: 2.5px solid var(--white);
+  padding: 8px 0; border-radius: 0; width: 100%; }
+.field input::placeholder { color: rgba(255,255,255,.45); }
+.err { font: 700 15px var(--display); color: var(--white); background: rgba(0,0,0,.18); border-radius: 12px; padding: 10px 12px; margin: 0; }
+.panel { display: grid; gap: 16px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="mark">Shake on it.</div>
+
+  <section id="bet" hidden>
+    <div class="who" style="margin-bottom:18px">
+      <img id="avImg" class="av" alt="" hidden>
+      <div id="avTxt" class="av" aria-hidden="true"></div>
+      <div>
+        <div class="lead"><span id="maker"></span> bet you</div>
+        <div class="mono" id="due"></div>
+      </div>
+    </div>
+    <h1 id="terms"></h1>
+  </section>
+
+  <section id="calls" hidden style="display:grid;gap:16px">
+    <div class="row"><span class="mono" id="makerSays"></span><span class="big" id="makerCall"></span></div>
+    <div class="row"><span class="mono">you’d have</span><span class="big" id="takerCall"></span></div>
+    <hr class="rule">
+    <div id="moneyBox"></div>
+  </section>
+
+  <section id="generic">
+    <h1>Friendly bets, on the record.</h1>
+    <p class="lead" style="margin-top:14px">Make a bet with a friend. They shake on it to accept. It sits on both your tabs until it’s paid.</p>
+  </section>
+
+  <p id="closed" class="lead" hidden></p>
+
+  <!-- 1. answer -->
+  <div class="actions" id="answer" hidden>
+    <button class="btn paper" id="acceptBtn" type="button">Accept the bet</button>
+    <button class="btn glass" id="passBtn" type="button">Pass</button>
+    <p class="small">Accepting is like a handshake: it’s on the record for both of you.</p>
+  </div>
+
+  <!-- 1b. confirm pass -->
+  <div class="actions" id="passConfirm" hidden>
+    <p class="lead">Pass on this one? <span id="passWho"></span> will be told.</p>
+    <button class="btn paper" id="passYes" type="button">Pass</button>
+    <button class="btn ghost" id="passNo" type="button">Go back</button>
+  </div>
+
+  <!-- 2. prove it's you -->
+  <div class="actions panel" id="verify" hidden>
+    <div class="row" style="gap:6px"><h2>Confirm it’s you</h2><p class="mono">Use the number this bet was texted to. We’ll text you a code.</p></div>
+    <div class="field"><label class="mono" for="name">your name</label><input id="name" autocomplete="name" maxlength="40" placeholder="Your name"></div>
+    <div class="field"><label class="mono" for="phone">your number</label><input id="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="(212) 555-0182"></div>
+    <p class="err" id="verifyErr" hidden></p>
+    <button class="btn paper" id="sendCode" type="button">Text me a code</button>
+    <button class="btn ghost" id="verifyBack" type="button">Go back</button>
+  </div>
+
+  <!-- 3. code -->
+  <div class="actions panel" id="code" hidden>
+    <div class="row" style="gap:6px"><h2>Enter the code</h2><p class="mono" id="codeNote"></p></div>
+    <div class="field"><label class="mono" for="otp">6-digit code</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456"></div>
+    <p class="err" id="codeErr" hidden></p>
+    <button class="btn paper" id="shakeBtn" type="button">Shake on it</button>
+    <button class="btn ghost" id="codeBack" type="button">Use a different number</button>
+  </div>
+
+  <!-- 4. done -->
+  <div class="panel" id="done" hidden>
+    <h1 id="doneTitle"></h1>
+    <p class="lead" id="doneSub"></p>
+  </div>
+
+  <!-- get the app -->
+  <div class="actions" id="getApp">
+    <p class="small" id="getAppNote" hidden>Get the app to call the result, get paid, and bet them back.</p>
+    <a id="ios" class="btn paper" href="#">Get it on the App Store</a>
+    <a id="android" class="btn glass" href="#">Get it on Google Play</a>
+    <a id="open" class="btn glass" href="shakeonit://">I have the app, open it</a>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<script>
+// ---- config: fill these in when the app is in the stores ----
+const APP_STORE_URL = '';   // e.g. https://apps.apple.com/app/id0000000000
+const PLAY_STORE_URL = '';  // e.g. https://play.google.com/store/apps/details?id=com.robertcarrington.shakeonit
+const TESTFLIGHT_URL = '';  // optional, for early access before launch
+const SUPABASE_URL = 'https://zqbqjphxcxgomlmnahza.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_XsFxuJsyY2aY6mjeefTvbg_JSXOmowL'; // public key; every rule is enforced on the server
+
+const $ = (id) => document.getElementById(id);
+const show = (...ids) => ids.forEach((i) => ($(i).hidden = false));
+const hide = (...ids) => ids.forEach((i) => ($(i).hidden = true));
+const first = (n) => (n || 'A friend').split(' ')[0];
+const code = new URLSearchParams(location.search).get('b');
+const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } }) : null;
+let bet = null, phone = '';
+
+function setStore(el, url, label) {
+  if (url) { el.href = url; el.textContent = label; el.removeAttribute('aria-disabled'); }
+  else { el.textContent = label + ' (coming soon)'; el.setAttribute('aria-disabled', 'true'); }
+}
+setStore($('ios'), APP_STORE_URL || TESTFLIGHT_URL, APP_STORE_URL ? 'Get it on the App Store' : TESTFLIGHT_URL ? 'Join the iPhone beta' : 'App Store');
+setStore($('android'), PLAY_STORE_URL, 'Google Play');
+if (/android/i.test(navigator.userAgent)) $('android').parentNode.insertBefore($('android'), $('ios'));
+
+function due(d) {
+  if (!d) return 'no deadline';
+  const [y, m, dd] = d.split('-').map(Number);
+  return 'settles ' + new Date(y, m - 1, dd).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: y !== new Date().getFullYear() ? 'numeric' : undefined }).toLowerCase();
+}
+// US numbers by default; anything starting with + is taken as international.
+function e164(raw) {
+  const s = (raw || '').trim();
+  const digits = s.replace(/\D/g, '');
+  if (s.startsWith('+')) return digits.length >= 8 ? '+' + digits : null;
+  if (digits.length === 10) return '+1' + digits;
+  if (digits.length === 11 && digits[0] === '1') return '+' + digits;
+  return null;
+}
+function friendly(msg) {
+  if (/phone.*provider|sms.*provider|unsupported phone provider/i.test(msg)) return 'Texting isn’t switched on yet, so codes can’t be sent. Ask ' + first(bet && bet.maker.name) + ' to try again soon.';
+  if (/rate limit|only request this after/i.test(msg)) return 'Too many tries. Wait a minute and try again.';
+  if (/expired|invalid/i.test(msg) && /otp|token/i.test(msg)) return 'That code didn’t work. Check it or send a new one.';
+  return msg;
+}
+async function rpc(fn, args) {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw new Error(friendly(error.message));
+  return data;
+}
+
+function finish(title, sub) {
+  hide('answer', 'passConfirm', 'verify', 'code');
+  $('doneTitle').textContent = title;
+  $('doneSub').textContent = sub;
+  show('done');
+}
+
+async function load() {
+  if (!code || code === 'join' || !sb) return;
+  try {
+    bet = await rpc('invite_preview', { p_code: code });
+    if (!bet || !bet.terms) return;
+    const maker = bet.maker || {};
+    const mk = first(maker.name);
+    hide('generic');
+    show('bet', 'calls');
+    $('maker').textContent = mk;
+    if (maker.avatar_url) { $('avImg').src = maker.avatar_url; $('avImg').hidden = false; $('avTxt').hidden = true; }
+    else $('avTxt').textContent = (maker.name || '?').trim().charAt(0).toUpperCase();
+    $('due').textContent = bet.settle_label ? (/^(settles|whenever|after|before|by|when|once|until)\b/i.test(bet.settle_label) ? bet.settle_label : 'settles ' + bet.settle_label).toLowerCase() : due(bet.settle_by);
+    $('terms').textContent = bet.terms;
+    $('makerSays').textContent = mk.toLowerCase() + ' says';
+    $('makerCall').textContent = bet.maker_call;
+    $('takerCall').textContent = bet.taker_call;
+    $('moneyBox').innerHTML = '';
+    const box = $('moneyBox');
+    const cell = (label, value) => { const d = document.createElement('div'); d.className = 'row';
+      const l = document.createElement('span'); l.className = 'mono'; l.textContent = label;
+      const v = document.createElement('span'); v.className = 'big'; v.textContent = value; d.append(l, v); return d; };
+    if (bet.even) box.append(cell('loser owes', bet.win));
+    else { const o = document.createElement('div'); o.className = 'odds'; o.append(cell('you risk', bet.risk), cell('to win', bet.win)); box.append(o); }
+    $('name').value = bet.taker_first || '';
+    $('passWho').textContent = mk;
+    document.title = mk + ' bet you · Shake On It';
+
+    if (bet.status === 'offered') {
+      show('answer');
+      hide('getApp');
+    } else {
+      show('closed');
+      $('closed').textContent = bet.status === 'withdrawn' ? mk + ' pulled this one.'
+        : bet.status === 'declined' ? 'This bet was passed on.' : 'This bet is already on. Get the app to follow along.';
+    }
+  } catch (e) { /* keep the generic page */ }
+}
+
+/* ---------- pass ---------- */
+$('passBtn').onclick = () => { hide('answer'); show('passConfirm'); };
+$('passNo').onclick = () => { hide('passConfirm'); show('answer'); };
+$('passYes').onclick = async () => {
+  $('passYes').disabled = true;
+  try {
+    await rpc('pass_invite', { p_code: code });
+    finish('You passed.', first(bet.maker.name) + ' will be told. No hard feelings.');
+    show('getApp');
+  } catch (e) { $('passYes').disabled = false; $('passConfirm').querySelector('.lead').textContent = e.message; }
+};
+
+/* ---------- accept: prove it's your number, then shake ---------- */
+$('acceptBtn').onclick = () => { hide('answer'); show('verify'); $('phone').focus(); };
+$('verifyBack').onclick = () => { hide('verify'); show('answer'); };
+$('codeBack').onclick = () => { hide('code'); show('verify'); };
+$('sendCode').onclick = async () => {
+  hide('verifyErr');
+  if (!$('name').value.trim()) return showErr('verifyErr', 'Add your name so ' + first(bet.maker.name) + ' knows it’s you.');
+  phone = e164($('phone').value);
+  if (!phone) return showErr('verifyErr', 'That doesn’t look like a full phone number.');
+  $('sendCode').disabled = true;
+  try {
+    const { error } = await sb.auth.signInWithOtp({ phone, options: { channel: 'sms' } });
+    if (error) throw new Error(friendly(error.message));
+    $('codeNote').textContent = 'Sent to ' + phone + '.';
+    hide('verify'); show('code'); $('otp').focus();
+  } catch (e) { showErr('verifyErr', e.message); }
+  $('sendCode').disabled = false;
+};
+$('shakeBtn').onclick = async () => {
+  hide('codeErr');
+  const token = $('otp').value.replace(/\D/g, '');
+  if (token.length !== 6) return showErr('codeErr', 'Enter the 6-digit code from the text.');
+  $('shakeBtn').disabled = true;
+  try {
+    const { error } = await sb.auth.verifyOtp({ phone, token, type: 'sms' });
+    if (error) throw new Error(friendly(error.message));
+    const status = await rpc('accept_invite', { p_code: code, p_name: $('name').value.trim() });
+    if (status === 'live') {
+      finish('It’s on.', 'You and ' + first(bet.maker.name) + ' shook on it. It’s on the record for both of you.');
+      $('getAppNote').hidden = false;
+      show('getApp');
+    } else {
+      finish('Too late.', status === 'withdrawn' ? first(bet.maker.name) + ' pulled this one.' : 'This bet was already answered.');
+      show('getApp');
+    }
+    await sb.auth.signOut();
+  } catch (e) { showErr('codeErr', e.message); }
+  $('shakeBtn').disabled = false;
+};
+function showErr(id, msg) { $(id).textContent = msg; $(id).hidden = false; }
+
+load();
+</script>
+</body>
+</html>

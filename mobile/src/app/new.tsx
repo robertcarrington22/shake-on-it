@@ -1,0 +1,527 @@
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import * as Haptics from 'expo-haptics';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { api } from '@/lib/api';
+import { inviteText, sendInvite } from '@/lib/invite';
+import { pretty } from '@/lib/phone';
+import { font, radius, useTheme } from '@/lib/theme';
+import type { Bet, Person, StakesKind, Visibility } from '@/lib/types';
+import { useData } from '@/state/data';
+import { useSession } from '@/state/session';
+import { Close, Search, Chevron } from '@/components/icons';
+import { Poster } from '@/components/Poster';
+import { Avatar, Btn, Field, Option, Press, T } from '@/components/ui';
+
+// Four steps. Timing isn't a step: it's an optional line on the review screen, defaulting to "whenever".
+type Step = 'who' | 'what' | 'stakes' | 'review' | 'sent';
+const ORDER: Step[] = ['who', 'what', 'stakes', 'review'];
+
+const SIDES = [
+  { label: 'Yes / No', mine: 'Yes', theirs: 'No' },
+  { label: 'Over / Under', mine: 'Over', theirs: 'Under' },
+  { label: 'Happens / Doesn’t', mine: 'It happens', theirs: 'It doesn’t' },
+  { label: 'Can / Can’t', mine: 'I can', theirs: 'You can’t' },
+];
+const STAKES: { label: string; kind: StakesKind }[] = [
+  { label: '$10', kind: 'cash' },
+  { label: '$20', kind: 'cash' },
+  { label: '$50', kind: 'cash' },
+  { label: 'Round of drinks', kind: 'drinks' },
+  { label: 'Dinner', kind: 'meal' },
+  { label: 'Loser’s choice dare', kind: 'dare' },
+  { label: 'Bragging rights', kind: 'other' },
+];
+
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+/** A timing choice. `date` drives reminders (null = none); `rough` is the words people see instead of a date. */
+type When = { label: string; date: string | null; rough?: string };
+
+const WHENEVER: When = { label: 'Whenever', date: null, rough: 'whenever it happens' };
+
+/** Quick timing choices, roughest-friendly. Rough ones still carry an end date so a reminder can fire. */
+function whenChoices(): When[] {
+  const now = new Date();
+  const y = now.getFullYear(), m = now.getMonth();
+  const add = (n: number) => { const d = new Date(now); d.setDate(d.getDate() + n); return d; };
+  const [season, end] =
+    m >= 8 && m <= 10 ? ['fall', new Date(y, 11, 0)]
+    : m >= 2 && m <= 4 ? ['spring', new Date(y, 5, 0)]
+    : m >= 5 && m <= 7 ? ['summer', new Date(y, 8, 0)]
+    : ['winter', new Date(m === 11 ? y + 1 : y, 2, 0)];
+  return [
+    WHENEVER,
+    { label: 'Tonight', date: ymd(now) },
+    { label: 'This weekend', date: ymd(add((7 - now.getDay()) % 7)) },
+    { label: 'This month', date: ymd(new Date(y, m + 1, 0)), rough: 'this month' },
+    { label: `This ${season}`, date: ymd(end), rough: `this ${season}` },
+    { label: 'This year', date: ymd(new Date(y, 11, 31)), rough: 'by the end of the year' },
+  ];
+}
+const kindOf = (s: string): StakesKind => (/^\s*\$\s?\d/.test(s) ? 'cash' : 'other');
+const webNoOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
+
+export default function NewBet() {
+  const t = useTheme();
+  const ins = useSafeAreaInsets();
+  const { profile, session } = useSession();
+  const { people, views, access, loadContacts, nameFor, imageFor } = useData();
+  // Arriving from someone's profile ("Bet them"): skip straight to the bet.
+  const params = useLocalSearchParams<{ uid?: string; uname?: string; uimg?: string }>();
+  const preset: Person | null = params.uid
+    ? people.find((p) => p.profileId === params.uid) ??
+      { phone: '', name: params.uname ?? 'Them', onApp: true, profileId: params.uid, image: params.uimg || null }
+    : null;
+
+  const [step, setStep] = useState<Step>(preset ? 'what' : 'who');
+  const [who, setWho] = useState<Person | null>(preset);
+  const [terms, setTerms] = useState('');
+  const [mine, setMine] = useState('Yes');
+  const [theirs, setTheirs] = useState('No');
+  const [customSides, setCustomSides] = useState(false);
+  const [odds, setOdds] = useState(false);
+  const [stakes, setStakes] = useState(''); // what I owe if I lose (and, when even, what they owe too)
+  const [theirStakes, setTheirStakes] = useState(''); // what they owe if they lose (uneven only)
+  const [kind, setKind] = useState<StakesKind>('other');
+  const [when, setWhen] = useState<When>(WHENEVER);
+  const [timing, setTiming] = useState(false); // timing choices open on the review screen
+  const [described, setDescribed] = useState(''); // "after the Super Bowl"
+  const [visibility, setVisibility] = useState<Visibility>('public');
+  const [made, setMade] = useState<Bet | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const termsRef = useRef<TextInput>(null);
+
+  const idx = ORDER.indexOf(step);
+  const them = who?.name.split(' ')[0] ?? 'Them';
+  const next = () => { setErr(''); setStep(ORDER[idx + 1]); };
+  const back = () => { setErr(''); if (idx <= 0) router.back(); else setStep(ORDER[idx - 1]); };
+
+  const canNext = {
+    who: !!who,
+    what: terms.trim().length >= 3 && !!mine.trim() && !!theirs.trim(),
+    stakes: odds ? !!stakes.trim() && !!theirStakes.trim() : !!stakes.trim(),
+    review: true,
+    sent: true,
+  }[step];
+
+  const send = async () => {
+    if (!who) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const b = await api.createBet({
+        takerPhone: who.phone, takerId: who.profileId, takerName: who.name, terms: terms.trim(), makerCall: mine.trim(), takerCall: theirs.trim(),
+        stakes: stakes.trim(), takerStakes: odds ? theirStakes.trim() : null,
+        stakesKind: odds ? kindOf(stakes) : kind, settleBy: when.date, settleLabel: when.rough ?? null, visibility,
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setMade(b);
+      setStep('sent');
+      if (!who.onApp) sendInvite(who.phone, inviteText(b, profile?.name ?? ''), 'sms');
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const rivals = useMemo(() => {
+    const seen = new Set<string>();
+    const out: Person[] = [];
+    for (const v of [...views].sort((a, b) => b.bet.updated_at.localeCompare(a.bet.updated_at))) {
+      if (seen.has(v.theirPhone)) continue;
+      seen.add(v.theirPhone);
+      // A rival you only know through the app has no number on this phone; bet them by profile instead.
+      out.push({ phone: v.canText ? v.theirPhone : '', profileId: v.theirId ?? undefined, name: nameFor(v.theirPhone, v.theirId),
+        onApp: !!v.theirId, image: imageFor(v.theirPhone, v.theirId) });
+    }
+    return out.slice(0, 8);
+  }, [views, nameFor, imageFor]);
+
+  /* ---------- sent ---------- */
+  if (step === 'sent' && who && made) {
+    const msg = inviteText(made, profile?.name ?? '');
+    return (
+      <View style={{ flex: 1, backgroundColor: t.brand, paddingTop: ins.top + 10, paddingBottom: ins.bottom + 14 }}>
+        <StatusBar style="light" />
+        <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: 22, gap: 14, paddingBottom: 28 }}>
+          <Text style={st.sentTitle}>Sent.</Text>
+          <Text style={st.sentSub}>
+            {who.onApp ? `${them} just got it. You’ll feel it when they shake.` : `${them} isn’t on Shake On It yet. Your text brings them in, and the bet waits for them.`}
+          </Text>
+          {!who.onApp ? (
+            <View style={[st.quote, { borderColor: 'rgba(255,255,255,0.35)' }]}>
+              <T v="mono" c="rgba(255,255,255,0.75)">what {them.toLowerCase()} gets</T>
+              <T v="body" c="#FFFFFF">{msg}</T>
+            </View>
+          ) : null}
+        </View>
+        <View style={{ paddingHorizontal: 20, gap: 10 }}>
+          {!who.onApp ? (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Btn label={`Text ${them}`} kind="glass" style={{ flex: 1 }} onPress={() => sendInvite(who.phone, msg, 'sms')} />
+              <Btn label="Share link" kind="glass" style={{ flex: 1 }} onPress={() => sendInvite(null, msg, 'share')} />
+            </View>
+          ) : null}
+          <Btn label="Done" kind="paper" big onPress={() => router.back()} />
+        </View>
+      </View>
+    );
+  }
+
+  /* ---------- review (orange field) ---------- */
+  if (step === 'review' && who) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.brand, paddingTop: ins.top + 6 }}>
+        <StatusBar style="light" />
+        <TopBar idx={idx} onBack={back} onColor />
+        <ScrollView contentContainerStyle={{ padding: 22, paddingBottom: 30, gap: 28 }} showsVerticalScrollIndicator={false}>
+          <Poster
+            terms={terms.trim()}
+            me={{ name: profile?.name ?? 'You', seed: session?.phone ?? 'me', call: mine.trim(), image: profile?.avatar_url }}
+            them={{ name: who.name, seed: who.phone || who.profileId || 'x', call: theirs.trim(), image: who.image }}
+            stakes={stakes.trim()}
+            theirStakes={odds ? theirStakes.trim() : null}
+            settleBy={when.date}
+            settleLabel={when.rough ?? null}
+            pending="them"
+            invited={!who.onApp}
+            fg="#FFFFFF"
+            sub="rgba(255,255,255,0.72)"
+          />
+
+          {/* Timing: optional, one line until you want it. */}
+          <View style={{ gap: 10 }}>
+            <View style={st.timingHead}>
+              <T v="mono" c="rgba(255,255,255,0.75)">when we’ll know</T>
+              <Press onPress={() => setTiming((x) => !x)} accessibilityLabel="Change when the bet settles">
+                <T v="bodyStrong" c="#FFFFFF" style={{ textDecorationLine: 'underline' }}>{timing ? 'Done' : 'Change'}</T>
+              </Press>
+            </View>
+            {timing ? (
+              <>
+                <View style={st.wrap}>
+                  {whenChoices().map((o) => {
+                    const on = when.label === o.label;
+                    return (
+                      <Press key={o.label} onPress={() => { setWhen(o); setDescribed(''); }}
+                        style={[st.whenChip, on && { backgroundColor: '#FFFFFF' }]} accessibilityLabel={o.label}>
+                        <T v="bodyStrong" c={on ? t.brand : '#FFFFFF'} style={{ fontSize: 15 }}>{o.label}</T>
+                      </Press>
+                    );
+                  })}
+                </View>
+                <Field
+                  onColor
+                  label="or describe it"
+                  value={described}
+                  onChangeText={(s) => {
+                    setDescribed(s);
+                    setWhen(s.trim() ? { label: 'custom', date: null, rough: s.trim() } : WHENEVER);
+                  }}
+                  placeholder="after the Super Bowl"
+                  maxLength={60}
+                />
+              </>
+            ) : null}
+          </View>
+
+          <View style={{ gap: 10 }}>
+            <T v="mono" c="rgba(255,255,255,0.75)">who can see it</T>
+            <View style={st.toggle}>
+              {(['public', 'private'] as Visibility[]).map((v) => (
+                <Press key={v} onPress={() => setVisibility(v)} style={[st.toggleOpt, visibility === v && { backgroundColor: '#FFFFFF' }]} flex={1}>
+                  <T v="bodyStrong" c={visibility === v ? t.brand : '#FFFFFF'} center>{v === 'public' ? 'Public' : 'Private'}</T>
+                </Press>
+              ))}
+            </View>
+            <T v="small" c="rgba(255,255,255,0.85)">
+              {visibility === 'public'
+                ? 'Once you both shake, friends can see it, watch it, and talk trash.'
+                : 'Only you and ' + them + '. Nobody else ever sees it.'}
+            </T>
+          </View>
+          {err ? <T v="bodyStrong" c="#FFFFFF">{err}</T> : null}
+        </ScrollView>
+        <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: ins.bottom + 14 }}>
+          <Btn label={`Send to ${them}`} kind="paper" big loading={busy} onPress={send} />
+        </View>
+      </View>
+    );
+  }
+
+  /* ---------- who / what / stakes ---------- */
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 6 }}>
+      <StatusBar style={t.statusBar} />
+      <TopBar idx={idx} onBack={back} />
+
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        {step === 'who' && (
+          <Who
+            people={people}
+            rivals={rivals}
+            access={access}
+            selfPhone={session?.phone ?? ''}
+            onAllow={() => loadContacts(true)}
+            onPick={(p) => { setWho(p); setStep('what'); setTimeout(() => termsRef.current?.focus(), 350); }}
+          />
+        )}
+
+        {step === 'what' && (
+          <>
+            <T v="display">What’s the bet?</T>
+            <TextInput
+              ref={termsRef}
+              value={terms}
+              onChangeText={setTerms}
+              placeholder="UVA beats UNC this weekend"
+              placeholderTextColor={t.ink3}
+              selectionColor={t.brand}
+              multiline
+              maxLength={200}
+              style={[st.terms, { color: t.ink }, webNoOutline]}
+              accessibilityLabel="The bet"
+            />
+            {!customSides ? (
+              // The common case: one claim, you're on Yes or No, they get the other. Yes is pre-picked,
+              // since whoever writes the claim is usually backing it.
+              <View style={{ gap: 12 }}>
+                <View style={st.yesNo}>
+                  {(['Yes', 'No'] as const).map((side) => {
+                    const on = mine === side;
+                    return (
+                      <Press key={side} flex={1} onPress={() => { setMine(side); setTheirs(side === 'Yes' ? 'No' : 'Yes'); }}
+                        style={[st.yn, on ? { backgroundColor: t.brand, borderColor: t.brand } : { borderColor: t.line }]}
+                        accessibilityLabel={`I say ${side.toLowerCase()}`}>
+                        <Text style={[st.ynText, { color: on ? '#FFFFFF' : t.ink }]}>{side}</Text>
+                      </Press>
+                    );
+                  })}
+                </View>
+                <View style={st.ynFoot}>
+                  <T v="mono" c={t.ink2}>{them.toLowerCase()} gets {theirs.toLowerCase()}</T>
+                  <Press onPress={() => setCustomSides(true)} accessibilityLabel="Write different sides">
+                    <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>Different sides</T>
+                  </Press>
+                </View>
+              </View>
+            ) : (
+              // Escape hatch for bets that aren't a yes/no claim: "Eagles or Cowboys", "Over/under 50".
+              <View style={{ gap: 12 }}>
+                <View style={st.wrap}>
+                  {SIDES.filter((s) => s.mine !== 'Yes').map((s) => {
+                    const on = mine === s.mine && theirs === s.theirs;
+                    return (
+                      <Press key={s.label} onPress={() => { setMine(s.mine); setTheirs(s.theirs); }} accessibilityLabel={s.label}>
+                        <Text style={[st.side, { color: on ? t.brand : t.ink2, textDecorationLine: on ? 'underline' : 'none' }]}>{s.label}</Text>
+                      </Press>
+                    );
+                  })}
+                </View>
+                <View style={st.callRow}>
+                  <View style={{ flex: 1 }}><Field label="you say" value={mine} onChangeText={setMine} maxLength={120} /></View>
+                  <View style={{ flex: 1 }}><Field label={`${them.toLowerCase()} says`} value={theirs} onChangeText={setTheirs} maxLength={120} /></View>
+                </View>
+                <Press onPress={() => { setCustomSides(false); setMine('Yes'); setTheirs('No'); }} accessibilityLabel="Back to yes or no">
+                  <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>Back to yes / no</T>
+                </Press>
+              </View>
+            )}
+          </>
+        )}
+
+        {step === 'stakes' && (
+          <>
+            <T v="display">What’s on the line?</T>
+            <View style={[st.toggle, { backgroundColor: t.sunk }]}>
+              {[false, true].map((o) => (
+                <Press key={String(o)} onPress={() => setOdds(o)} style={[st.toggleOpt, odds === o && { backgroundColor: t.ink }]} flex={1}>
+                  <T v="bodyStrong" c={odds === o ? t.bg : t.ink2} center>{o ? 'Different odds' : 'Even'}</T>
+                </Press>
+              ))}
+            </View>
+
+            {!odds ? (
+              <>
+                <View>
+                  {STAKES.map((s, i) => (
+                    <Option key={s.label} label={s.label} first={i === 0} on={stakes === s.label}
+                      onPress={() => { setStakes(s.label); setKind(s.kind); }} />
+                  ))}
+                </View>
+                <Field
+                  label="or name it"
+                  value={STAKES.some((s) => s.label === stakes) ? '' : stakes}
+                  onChangeText={(v) => { setStakes(v); setKind(kindOf(v)); }}
+                  placeholder="Loser wears a Duke jersey to class"
+                  maxLength={120}
+                />
+              </>
+            ) : (
+              <View style={{ gap: 22 }}>
+                <T v="body" c={t.ink2}>
+                  When one side is a long shot. Like: if Miami wins it all you owe {them} $50, but if they don’t, {them} owes you $10.
+                </T>
+                <Field label={`if you lose, you owe ${them.toLowerCase()}`} value={stakes} onChangeText={setStakes} placeholder="$50" big maxLength={120} />
+                <Field label={`if ${them.toLowerCase()} loses, they owe you`} value={theirStakes} onChangeText={setTheirStakes} placeholder="$10" big maxLength={120} />
+                {stakes.trim() && theirStakes.trim() ? (
+                  <T v="mono" c={t.brand}>you risk {stakes.trim()} to win {theirStakes.trim()}</T>
+                ) : null}
+              </View>
+            )}
+          </>
+        )}
+
+        {err ? <T v="small" c={t.bad}>{err}</T> : null}
+      </ScrollView>
+
+      {step !== 'who' && (
+        <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: ins.bottom + 14 }}>
+          <Btn label="Next" kind="ink" big disabled={!canNext} onPress={next} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function TopBar({ idx, onBack, onColor }: { idx: number; onBack: () => void; onColor?: boolean }) {
+  const t = useTheme();
+  const fg = onColor ? '#FFFFFF' : t.ink;
+  return (
+    <View style={st.top}>
+      <Press onPress={onBack} style={[st.nav, { backgroundColor: onColor ? 'rgba(255,255,255,0.16)' : t.surface }]} accessibilityLabel={idx ? 'Back' : 'Close'}>
+        {idx ? <View style={{ transform: [{ rotate: '180deg' }] }}><Chevron color={fg} size={22} /></View> : <Close color={fg} />}
+      </Press>
+      <View style={st.progress}>
+        {ORDER.map((s, i) => (
+          <View key={s} style={[st.pseg, { backgroundColor: i <= idx ? (onColor ? '#FFFFFF' : t.brand) : onColor ? 'rgba(255,255,255,0.3)' : t.line }]} />
+        ))}
+      </View>
+      <T v="mono" c={onColor ? 'rgba(255,255,255,0.8)' : t.ink3}>{idx + 1}/{ORDER.length}</T>
+    </View>
+  );
+}
+
+function Who({ people, rivals, access, selfPhone, onAllow, onPick }: {
+  people: Person[]; rivals: Person[]; access: string; selfPhone: string; onAllow: () => void; onPick: (p: Person) => void;
+}) {
+  const t = useTheme();
+  const [q, setQ] = useState('');
+  const query = q.trim().toLowerCase();
+
+  // Everyone comes from your synced contacts; nobody types a phone number.
+  const list = useMemo(() => {
+    const f = people.filter((p) => p.phone !== selfPhone && (!query || p.name.toLowerCase().includes(query)));
+    return { on: f.filter((p) => p.onApp), off: f.filter((p) => !p.onApp).slice(0, query ? 80 : 120) };
+  }, [people, query, selfPhone]);
+
+  const noContacts = access !== 'granted' && access !== 'limited';
+
+  return (
+    <>
+      <T v="display">Who are you betting?</T>
+
+      {!noContacts ? (
+        <View style={[st.search, { borderBottomColor: t.ink }]}>
+          <Search color={t.ink2} />
+          <TextInput
+            value={q}
+            onChangeText={setQ}
+            placeholder="Search your contacts"
+            placeholderTextColor={t.ink3}
+            selectionColor={t.brand}
+            autoCorrect={false}
+            style={[st.searchInput, { color: t.ink }, webNoOutline]}
+            accessibilityLabel="Search your contacts"
+          />
+        </View>
+      ) : null}
+
+      {!query && rivals.length > 0 && (
+        <View style={{ gap: 12 }}>
+          <T v="mono" c={t.ink2}>usual suspects</T>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16 }}>
+            {rivals.map((p) => (
+              <Press key={p.phone} onPress={() => onPick(p)} style={{ alignItems: 'center', gap: 6, width: 62 }} accessibilityLabel={p.name}>
+                <Avatar name={p.name} seed={p.phone} image={p.image} size={58} />
+                <T v="small" lines={1} style={{ fontFamily: font.bold }}>{p.name.split(' ')[0]}</T>
+              </Press>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      {noContacts ? (
+        <View style={{ gap: 14 }}>
+          <T v="body" c={t.ink2}>
+            {access === 'unsupported'
+              ? 'Contacts live in the phone app. Bet people you’ve bet before, or find them from Friends.'
+              : 'Pick anyone from your contacts. We only use numbers to match friends, and never store your address book.'}
+          </T>
+          {access !== 'unsupported' ? <Btn label="Sync contacts" kind="brand" onPress={onAllow} /> : null}
+        </View>
+      ) : null}
+
+      {list.on.length > 0 && <Group title="on shake on it">{list.on.map((p, i) => <PersonRow key={p.phone} p={p} first={i === 0} onPress={() => onPick(p)} />)}</Group>}
+      {list.off.length > 0 && <Group title="gets a text with a download link">{list.off.map((p, i) => <PersonRow key={p.phone} p={p} first={i === 0} onPress={() => onPick(p)} />)}</Group>}
+      {query && !list.on.length && !list.off.length ? (
+        <T v="small" c={t.ink2}>No one in your contacts by that name.</T>
+      ) : null}
+    </>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: 4 }}>
+      <T v="mono" c={t.ink2}>{title}</T>
+      <View>{children}</View>
+    </View>
+  );
+}
+
+function PersonRow({ p, onPress, first }: { p: Person; onPress: () => void; first: boolean }) {
+  const t = useTheme();
+  return (
+    <Press onPress={onPress} scaleTo={0.99} style={[st.person, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]} accessibilityLabel={`Bet ${p.name}`}>
+      <Avatar name={p.name} seed={p.phone} image={p.image} size={44} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <T v="h2" lines={1}>{p.name}</T>
+        <T v="mono" c={t.ink3}>{pretty(p.phone)}</T>
+      </View>
+      {p.onApp ? <View style={[st.dot, { backgroundColor: t.brand }]} /> : null}
+    </Press>
+  );
+}
+
+const st = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 14 },
+  nav: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  progress: { flex: 1, flexDirection: 'row', gap: 4 },
+  pseg: { flex: 1, height: 4, borderRadius: 2 },
+  terms: { fontFamily: font.black, fontSize: 36, lineHeight: 38, letterSpacing: -1.6, minHeight: 120, textAlignVertical: 'top', padding: 0 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 },
+  side: { fontFamily: font.heavy, fontSize: 16, letterSpacing: -0.3 },
+  callRow: { flexDirection: 'row', gap: 16 },
+  yesNo: { flexDirection: 'row', gap: 10 },
+  yn: { height: 72, borderRadius: radius.lg, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  ynText: { fontFamily: font.black, fontSize: 30, letterSpacing: -1.2 },
+  ynFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  timingHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  whenChip: { borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: 'rgba(255,255,255,0.16)' },
+  toggle: { flexDirection: 'row', borderRadius: radius.md, padding: 4, backgroundColor: 'rgba(255,255,255,0.16)' },
+  toggleOpt: { borderRadius: radius.sm + 2, paddingVertical: 12 },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 2, paddingBottom: 4 },
+  searchInput: { flex: 1, fontFamily: font.heavy, fontSize: 22, letterSpacing: -0.6, height: 48 },
+  allow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderRadius: radius.md, padding: 16 },
+  person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  quote: { borderLeftWidth: 3, paddingLeft: 14, gap: 4, marginTop: 8 },
+  sentTitle: { fontFamily: font.black, fontSize: 96, lineHeight: 88, letterSpacing: -5, color: '#FFFFFF' },
+  sentSub: { fontFamily: font.heavy, fontSize: 22, lineHeight: 26, letterSpacing: -0.6, color: '#FFFFFF' },
+});

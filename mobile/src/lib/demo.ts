@@ -1,0 +1,502 @@
+// Demo backend: in-memory, follows the same rules as the Supabase functions.
+// A small social world: friends on the app bet each other in public, talk trash, and answer your bets
+// a few seconds later (with local notifications) so every flow can be felt in Expo Go.
+import type { Api, Session } from './api';
+import type { Bet as PublicBet, BetDetail, BetEvent, Card, Comment, LeaderRow, Match, NewBet, Outcome, PersonLite, Profile, UserProfile } from './types';
+import { cashAmount } from './venmo';
+import { localPush } from './localPush';
+
+// Internally the demo keeps both numbers (like the database does); the app only ever gets `safe()` copies.
+type Bet = Omit<PublicBet, 'their_phone'> & { maker_phone: string; taker_phone: string; taker_phone_entered: boolean };
+function safe(b: Bet): PublicBet {
+  const { maker_phone: _m, taker_phone, taker_phone_entered, ...rest } = b;
+  return { ...rest, their_phone: b.maker_id === 'me' && taker_phone_entered ? taker_phone : null };
+}
+import { owedOf } from './bets';
+
+type Person = Profile & { phone: string };
+const ME: Person = { id: 'me', phone: '12125550100', name: '', avatar_url: null };
+const FRIENDS: Person[] = [
+  { id: 'u_jake', phone: '12125550111', name: 'Jake Moreno', avatar_url: null, venmo: 'jake-moreno' },
+  { id: 'u_priya', phone: '12125550122', name: 'Priya Shah', avatar_url: null, venmo: 'priyashah' },
+  { id: 'u_marcus', phone: '12125550133', name: 'Marcus Bell', avatar_url: null },
+  { id: 'u_clyde', phone: '12125550188', name: 'Clyde Osei', avatar_url: null, venmo: 'clyde-osei' },
+];
+// On the app but not in your contacts: reachable through search and friends' bets.
+const OTHERS: Person[] = [
+  { id: 'u_lena', phone: '13105550101', name: 'Lena Park', avatar_url: null },
+  { id: 'u_sam', phone: '13105550102', name: 'Sam Ortiz', avatar_url: null },
+];
+const EVERYONE = [...FRIENDS, ...OTHERS];
+
+/** Sample address book used when the device has no contacts API (web) in demo mode. */
+export const DEMO_CONTACTS = [
+  { name: 'Jake Moreno', phone: '+1 (212) 555-0111' },
+  { name: 'Priya Shah', phone: '+1 (212) 555-0122' },
+  { name: 'Marcus Bell', phone: '+1 (212) 555-0133' },
+  { name: 'Clyde Osei', phone: '+1 (212) 555-0188' },
+  { name: 'Dev Patel', phone: '+1 (212) 555-0144' },
+  { name: 'Tess Long', phone: '+1 (212) 555-0155' },
+  { name: 'Coach Ray', phone: '+1 (212) 555-0166' },
+  { name: 'Nina Alvarez', phone: '+1 (212) 555-0177' },
+];
+
+const iso = (daysAgo: number, h = 0) => new Date(Date.now() - daysAgo * 864e5 - h * 36e5).toISOString();
+const day = (daysAhead: number) => {
+  const d = new Date(Date.now() + daysAhead * 864e5);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+let session: Session = null;
+let me: Profile | null = null;
+let bets: Bet[] = [];
+let events: BetEvent[] = [];
+let comments: Record<string, Comment[]> = {};
+let watchers: Record<string, Set<string>> = {};
+let follows = new Set<string>(); // "follower>followee"
+let eventId = 1;
+let commentId = 1;
+const listeners = new Set<() => void>();
+const authListeners = new Set<(s: Session) => void>();
+
+const emit = () => listeners.forEach((l) => l());
+const uid = () => Math.random().toString(36).slice(2, 10);
+const ACCEPTED = ['live', 'called', 'disputed', 'owed', 'paying', 'paid', 'push'];
+
+function profileOf(id: string | null): Profile | null {
+  if (!id) return null;
+  if (id === 'me') return me ?? { ...ME, name: 'You' };
+  return EVERYONE.find((p) => p.id === id) ?? null;
+}
+const lite = (id: string | null): PersonLite | null => {
+  const p = profileOf(id);
+  return p ? { id: p.id, name: p.name, avatar_url: p.avatar_url ?? null } : null;
+};
+const isParty = (b: Bet) => b.maker_id === 'me' || b.taker_id === 'me' || b.taker_phone === ME.phone;
+const canView = (b: Bet) => isParty(b) || (b.visibility === 'public' && ACCEPTED.includes(b.status));
+
+function card(b: Bet): Card {
+  return {
+    id: b.id, terms: b.terms, maker_call: b.maker_call, taker_call: b.taker_call, stakes: b.stakes, taker_stakes: b.taker_stakes,
+    status: b.status, outcome: b.outcome, visibility: b.visibility, settle_by: b.settle_by, settle_label: b.settle_label, accepted_at: b.accepted_at,
+    settled_at: b.settled_at, created_at: b.created_at, updated_at: b.updated_at,
+    maker: lite(b.maker_id)!, taker: lite(b.taker_id),
+    watchers: watchers[b.id]?.size ?? 0, comments: comments[b.id]?.length ?? 0, i_watch: !!watchers[b.id]?.has('me'),
+  };
+}
+
+function base(p: Partial<Bet> & Pick<Bet, 'maker_id' | 'maker_phone' | 'taker_phone' | 'taker_name' | 'terms' | 'maker_call' | 'taker_call' | 'stakes'>): Bet {
+  const now = new Date().toISOString();
+  return {
+    id: uid(), taker_id: null, taker_stakes: null, stakes_kind: 'other', settle_by: null, settle_label: null, status: 'offered', outcome: null,
+    visibility: 'public', invite_code: uid() + uid().slice(0, 4), called_by: null, accepted_at: null, called_at: null, settled_at: null, paid_at: null,
+    created_at: now, updated_at: now, taker_phone_entered: true, ...p,
+  };
+}
+
+function log(bet_id: string, actor_id: string | null, kind: BetEvent['kind'], outcome: Outcome | null = null, at?: string) {
+  events.push({ id: eventId++, bet_id, actor_id, kind, outcome, created_at: at ?? new Date().toISOString() });
+}
+function say(bet_id: string, author: string, body: string, at: string) {
+  (comments[bet_id] ??= []).push({ id: commentId++, body, created_at: at, author: lite(author)! });
+}
+function watch(bet_id: string, ...ids: string[]) {
+  const s = (watchers[bet_id] ??= new Set());
+  ids.forEach((i) => s.add(i));
+}
+
+function seed() {
+  const [jake, priya, marcus, clyde] = FRIENDS;
+  const [lena, sam] = OTHERS;
+  const add = (b: Bet, trail: [string | null, BetEvent['kind'], Outcome | null, string][]) => {
+    bets.push(b);
+    trail.forEach(([a, k, o, at]) => log(b.id, a, k, o, at));
+    return b;
+  };
+
+  // ---- yours ----
+  add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: ME.phone, taker_id: 'me', taker_name: 'You',
+    terms: 'Knicks win 50 games this season', maker_call: 'Over 50 wins', taker_call: '49 or fewer',
+    stakes: 'Dinner at Peter Luger', stakes_kind: 'meal', settle_by: day(190), created_at: iso(0, 2), updated_at: iso(0, 2) }),
+    [[jake.id, 'offered', null, iso(0, 2)]]);
+
+  const miami = add(base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: clyde.phone, taker_id: clyde.id, taker_name: 'Clyde Osei',
+    terms: 'Miami wins the college football national championship', maker_call: 'Miami doesn’t win it', taker_call: 'Miami wins it',
+    stakes: '$50', taker_stakes: '$10', stakes_kind: 'cash', settle_by: day(100), status: 'live',
+    accepted_at: iso(2), created_at: iso(2, 3), updated_at: iso(2) }),
+    [['me', 'offered', null, iso(2, 3)], [clyde.id, 'shook', null, iso(2)]]);
+  say(miami.id, clyde.id, '5 to 1 and you still think they choke', iso(1, 20));
+  say(miami.id, jake.id, 'Easiest $10 Clyde ever lost', iso(1, 4));
+  watch(miami.id, jake.id, marcus.id);
+
+  add(base({ maker_id: marcus.id, maker_phone: marcus.phone, taker_phone: ME.phone, taker_id: 'me', taker_name: 'You',
+    terms: 'The new Frank Ocean album drops before Halloween', maker_call: 'It drops', taker_call: 'It doesn’t',
+    stakes: 'Round of drinks', stakes_kind: 'drinks', settle_by: day(-1), status: 'called', outcome: 'maker', called_by: marcus.id,
+    visibility: 'private', accepted_at: iso(20), called_at: iso(0, 5), created_at: iso(21), updated_at: iso(0, 5) }),
+    [[marcus.id, 'offered', null, iso(21)], ['me', 'shook', null, iso(20)], [marcus.id, 'called', 'maker', iso(0, 5)]]);
+
+  const run = add(base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: priya.phone, taker_id: priya.id, taker_name: 'Priya Shah',
+    terms: 'I run a sub-25 minute 5K before Thanksgiving', maker_call: 'I can do it', taker_call: 'No chance',
+    stakes: '$50', stakes_kind: 'cash', settle_by: day(55), status: 'live', accepted_at: iso(6), created_at: iso(6, 3), updated_at: iso(6) }),
+    [['me', 'offered', null, iso(6, 3)], [priya.id, 'shook', null, iso(6)]]);
+  say(run.id, priya.id, 'I’ve seen you take the elevator to the 2nd floor', iso(5));
+  watch(run.id, marcus.id);
+
+  add(base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: jake.phone, taker_id: jake.id, taker_name: 'Jake Moreno',
+    terms: 'Eagles beat the Cowboys on Sunday', maker_call: 'Eagles', taker_call: 'Cowboys',
+    stakes: '$20', stakes_kind: 'cash', settle_by: day(-4), status: 'owed', outcome: 'maker', called_by: 'me',
+    accepted_at: iso(9), called_at: iso(4), settled_at: iso(4), created_at: iso(9, 2), updated_at: iso(4) }),
+    [['me', 'offered', null, iso(9, 2)], [jake.id, 'shook', null, iso(9)], ['me', 'called', 'maker', iso(4, 1)], [jake.id, 'confirmed', 'maker', iso(4)]]);
+
+  add(base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: priya.phone, taker_id: priya.id, taker_name: 'Priya Shah',
+    terms: 'I go a full week without coffee', maker_call: 'Easy', taker_call: 'You crack by Wednesday',
+    stakes: 'Loser cooks dinner', stakes_kind: 'meal', status: 'owed', outcome: 'taker', called_by: priya.id,
+    accepted_at: iso(15), called_at: iso(8), settled_at: iso(8), created_at: iso(15, 1), updated_at: iso(8) }),
+    [['me', 'offered', null, iso(15, 1)], [priya.id, 'shook', null, iso(15)], [priya.id, 'called', 'taker', iso(8, 2)], ['me', 'confirmed', 'taker', iso(8)]]);
+
+  add(base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: '12125550144', taker_name: 'Dev Patel',
+    terms: 'It snows in NYC before December 1', maker_call: 'It snows', taker_call: 'No snow',
+    stakes: 'Bagels for the group', stakes_kind: 'meal', settle_by: day(61), created_at: iso(1), updated_at: iso(1) }),
+    [['me', 'offered', null, iso(1)]]);
+
+  add(base({ maker_id: marcus.id, maker_phone: marcus.phone, taker_phone: ME.phone, taker_id: 'me', taker_name: 'You',
+    terms: 'You can’t name all 50 state capitals', maker_call: 'You can’t', taker_call: 'Watch me',
+    stakes: '$20', stakes_kind: 'cash', status: 'paid', outcome: 'taker', called_by: 'me',
+    accepted_at: iso(40), called_at: iso(39), settled_at: iso(39), paid_at: iso(37), created_at: iso(40, 1), updated_at: iso(37) }),
+    [[marcus.id, 'offered', null, iso(40, 1)], ['me', 'shook', null, iso(40)], ['me', 'called', 'taker', iso(39, 1)],
+     [marcus.id, 'confirmed', 'taker', iso(39)], [marcus.id, 'paid', null, iso(38)], ['me', 'received', null, iso(37)]]);
+
+  // ---- your friends, betting each other ----
+  const marathon = add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: marcus.phone, taker_id: marcus.id, taker_name: 'Marcus Bell',
+    terms: 'Jake runs the NYC Marathon in under 4 hours', maker_call: 'Sub-4, easy', taker_call: 'Not a chance',
+    stakes: '$100', taker_stakes: '$25', stakes_kind: 'cash', settle_by: day(33), status: 'live',
+    accepted_at: iso(0, 6), created_at: iso(0, 8), updated_at: iso(0, 6) }),
+    [[jake.id, 'offered', null, iso(0, 8)], [marcus.id, 'shook', null, iso(0, 6)]]);
+  say(marathon.id, marcus.id, 'He’s been training on the couch', iso(0, 5));
+  say(marathon.id, priya.id, 'Watching this one closely', iso(0, 4));
+  watch(marathon.id, priya.id, clyde.id, lena.id);
+
+  const plant = add(base({ maker_id: priya.id, maker_phone: priya.phone, taker_phone: lena.phone, taker_id: lena.id, taker_name: 'Lena Park',
+    terms: 'Lena keeps a plant alive for 30 days', maker_call: 'It dies by day 10', taker_call: 'It lives',
+    stakes: 'Brunch', stakes_kind: 'meal', status: 'owed', outcome: 'maker', called_by: priya.id,
+    accepted_at: iso(34), called_at: iso(1, 2), settled_at: iso(1), created_at: iso(35), updated_at: iso(1) }),
+    [[priya.id, 'offered', null, iso(35)], [lena.id, 'shook', null, iso(34)], [priya.id, 'called', 'maker', iso(1, 2)], [lena.id, 'confirmed', 'maker', iso(1)]]);
+  say(plant.id, lena.id, 'It was a cactus. A CACTUS.', iso(0, 20));
+  watch(plant.id, jake.id);
+
+  add(base({ maker_id: sam.id, maker_phone: sam.phone, taker_phone: marcus.phone, taker_id: marcus.id, taker_name: 'Marcus Bell',
+    terms: 'Sam beats Marcus at chess, best of three', maker_call: 'Sam takes it', taker_call: 'Marcus takes it',
+    stakes: 'Loser shaves his beard', stakes_kind: 'dare', status: 'paid', outcome: 'taker', called_by: marcus.id,
+    accepted_at: iso(12), called_at: iso(10), settled_at: iso(10), paid_at: iso(9), created_at: iso(13), updated_at: iso(9) }),
+    [[sam.id, 'offered', null, iso(13)], [marcus.id, 'shook', null, iso(12)], [marcus.id, 'called', 'taker', iso(10, 1)],
+     [sam.id, 'confirmed', 'taker', iso(10)], [sam.id, 'paid', null, iso(9, 2)], [marcus.id, 'received', null, iso(9)]]);
+
+  add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: priya.phone, taker_id: priya.id, taker_name: 'Priya Shah',
+    terms: 'A private one you shouldn’t see', maker_call: 'x', taker_call: 'y', stakes: '$5', status: 'live',
+    visibility: 'private', accepted_at: iso(3), created_at: iso(3), updated_at: iso(3) }), []);
+
+  // A few settled bets between friends in the last month, so the leaderboard has a race.
+  const settled = (m: Profile & { phone: string }, k: Profile & { phone: string }, terms: string, stakes: string, outcome: Outcome,
+    days: number, paidAfter: number | null) =>
+    add(base({ maker_id: m.id, maker_phone: m.phone, taker_phone: k.phone, taker_id: k.id, taker_name: k.name, terms,
+      maker_call: 'Yes', taker_call: 'No', stakes, stakes_kind: stakes.startsWith('$') ? 'cash' : 'other',
+      status: paidAfter === null ? 'owed' : 'paid', outcome, called_by: m.id, accepted_at: iso(days + 2), called_at: iso(days),
+      settled_at: iso(days), paid_at: paidAfter === null ? null : iso(days - paidAfter), created_at: iso(days + 2), updated_at: iso(days) }), []);
+  settled(jake, clyde, 'Clyde finishes Elden Ring this month', '$40', 'taker', 12, 1);
+  settled(marcus, priya, 'Priya beats Marcus at pickleball', '$15', 'taker', 3, null);
+  settled(clyde, priya, 'Priya can name 10 Taylor Swift songs in a minute', '$25', 'maker', 6, 1);
+  settled(jake, marcus, 'Jake eats three hot dogs in five minutes', '$10', 'maker', 9, 0);
+  settled(clyde, marcus, 'Marcus makes a half-court shot in 10 tries', '$30', 'maker', 15, 2);
+
+  // Friends follow each other and you.
+  for (const a of EVERYONE) for (const b of EVERYONE) if (a.id !== b.id && Math.random() < 0.7) follows.add(`${a.id}>${b.id}`);
+  for (const f of FRIENDS) follows.add(`${f.id}>me`);
+}
+
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+function find(id: string) {
+  const b = bets.find((x) => x.id === id);
+  if (!b || !isParty(b)) throw new Error('Bet not found');
+  return b;
+}
+function patch(b: Bet, p: Partial<Bet>) {
+  Object.assign(b, p, { updated_at: new Date().toISOString() });
+  emit();
+  return safe(b);
+}
+const friendFor = (b: Bet) => EVERYONE.find((f) => f.id === (b.maker_id === 'me' ? b.taker_id : b.maker_id) || f.phone === b.taker_phone);
+const later = (fn: () => void, ms = 2600) => setTimeout(fn, ms);
+const first = (p: Profile) => p.name.split(' ')[0];
+
+export const demoApi: Api = {
+  demo: true,
+  async getSession() {
+    return session;
+  },
+  onSession(cb) {
+    authListeners.add(cb);
+    return () => authListeners.delete(cb);
+  },
+  async sendCode() {
+    await wait(500);
+  },
+  async verifyCode(phoneKey, code) {
+    await wait(400);
+    if (code !== '123456') throw new Error('That code didn’t work. In the demo it’s 123456.');
+    ME.phone = phoneKey;
+    session = { userId: 'me', phone: phoneKey };
+    if (!bets.length) {
+      seed();
+      // A fresh challenge arrives shortly after you get in, to show what a push feels like.
+      later(() => {
+        if (!session) return;
+        const m = FRIENDS[2];
+        const b = base({ maker_id: m.id, maker_phone: m.phone, taker_phone: ME.phone, taker_id: 'me', taker_name: 'You',
+          terms: 'You can’t do 50 push-ups in a row', maker_call: 'You can’t', taker_call: 'Easy money',
+          stakes: 'Loser buys tacos', stakes_kind: 'meal', settle_by: day(3) });
+        bets.push(b);
+        log(b.id, m.id, 'offered');
+        emit();
+        localPush('Marcus wants to bet you', `“${b.terms}” · Loser owes ${b.stakes}`, b.id);
+      }, 25000);
+    }
+    authListeners.forEach((l) => l(session));
+    return session;
+  },
+  async signOut() {
+    session = null;
+    me = null;
+    bets = [];
+    events = [];
+    comments = {};
+    watchers = {};
+    follows = new Set();
+    authListeners.forEach((l) => l(null));
+  },
+  async myProfile() {
+    return me;
+  },
+  async saveProfile(name, avatarUrl) {
+    me = { ...ME, venmo: me?.venmo ?? null, name: name.trim(), avatar_url: avatarUrl };
+    emit();
+    return me;
+  },
+  async setVenmo(handle) {
+    if (me) me = { ...me, venmo: handle ? handle.replace(/^@/, '') : null };
+    emit();
+  },
+  async uploadAvatar(uri) {
+    await wait(300);
+    return uri; // local file uri stands in for the hosted photo
+  },
+  async listBets() {
+    return bets.filter(isParty).map(safe).sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  },
+  async listEvents(betId) {
+    return events.filter((e) => e.bet_id === betId);
+  },
+  async profiles(ids) {
+    return [...EVERYONE, ...(me ? [me] : [])].filter((p) => ids.includes(p.id))
+      .map(({ id, name, avatar_url, venmo }) => ({ id, name, avatar_url, venmo }));
+  },
+  async matchContacts(keys): Promise<Match[]> {
+    return FRIENDS.filter((f) => keys.includes(f.phone)).map((f) => ({ ...f, i_follow: follows.has(`me>${f.id}`) }));
+  },
+  subscribe(cb) {
+    listeners.add(cb);
+    return () => listeners.delete(cb);
+  },
+  async createBet(n: NewBet) {
+    await wait(350);
+    const friend = EVERYONE.find((f) => (n.takerId ? f.id === n.takerId : f.phone === n.takerPhone));
+    const b = base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: friend?.phone ?? n.takerPhone, taker_id: friend?.id ?? null,
+      taker_name: n.takerName, terms: n.terms, maker_call: n.makerCall, taker_call: n.takerCall, stakes: n.stakes,
+      taker_stakes: n.takerStakes && n.takerStakes !== n.stakes ? n.takerStakes : null,
+      stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel, visibility: n.visibility,
+      taker_phone_entered: !n.takerId || !!n.takerPhone });
+    bets.push(b);
+    log(b.id, 'me', 'offered');
+    emit();
+    if (friend) later(() => {
+      if (b.status !== 'offered') return;
+      log(b.id, friend.id, 'shook');
+      patch(b, { status: 'live', accepted_at: new Date().toISOString() });
+      localPush(`${first(friend)} shook on it. It’s on.`, `“${b.terms}”`, b.id);
+    }, 4000);
+    return safe(b);
+  },
+  async respond(id, accept) {
+    await wait(300);
+    const b = find(id);
+    if (b.status !== 'offered') throw new Error('This bet was already answered');
+    log(id, 'me', accept ? 'shook' : 'declined');
+    return patch(b, { status: accept ? 'live' : 'declined', taker_id: 'me', accepted_at: accept ? new Date().toISOString() : null });
+  },
+  async withdraw(id) {
+    const b = find(id);
+    log(id, 'me', 'withdrawn');
+    return patch(b, { status: 'withdrawn' });
+  },
+  async callResult(id, outcome) {
+    await wait(300);
+    const b = find(id);
+    log(id, 'me', 'called', outcome);
+    const r = patch(b, { status: 'called', outcome, called_by: 'me', called_at: new Date().toISOString() });
+    const f = friendFor(b);
+    if (f) later(() => {
+      if (b.status !== 'called') return;
+      log(id, f.id, 'confirmed', outcome);
+      patch(b, { status: outcome === 'push' ? 'push' : 'owed', settled_at: new Date().toISOString() });
+      const iWon = (outcome === 'maker') === (b.maker_id === 'me');
+      localPush(outcome === 'push' ? `${first(f)} confirmed: it’s a push` : iWon ? `Confirmed: you won. ${first(f)} owes you ${owedOf(b)}` : `Confirmed: you owe ${first(f)} ${owedOf(b)}`, `“${b.terms}”`, id);
+    });
+    return r;
+  },
+  async confirmResult(id, agree) {
+    await wait(300);
+    const b = find(id);
+    if (b.called_by === 'me') throw new Error('The other side has to confirm your call');
+    log(id, 'me', agree ? 'confirmed' : 'disputed', b.outcome);
+    return patch(b, agree ? { status: b.outcome === 'push' ? 'push' : 'owed', settled_at: new Date().toISOString() } : { status: 'disputed' });
+  },
+  async markPaid(id) {
+    await wait(300);
+    const b = find(id);
+    const iWon = (b.outcome === 'maker') === (b.maker_id === 'me');
+    if (iWon) {
+      log(id, 'me', 'received');
+      return patch(b, { status: 'paid', paid_at: new Date().toISOString() });
+    }
+    log(id, 'me', 'paid');
+    const r = patch(b, { status: 'paying' });
+    const f = friendFor(b);
+    if (f) later(() => {
+      if (b.status !== 'paying') return;
+      log(id, f.id, 'received');
+      patch(b, { status: 'paid', paid_at: new Date().toISOString() });
+      localPush(`${first(f)} confirmed your payment`, `You’re square on “${b.terms}”.`, id);
+    });
+    return r;
+  },
+  async logNudge(id) {
+    log(id, 'me', 'nudged');
+    emit();
+  },
+  async setVisibility(id, v) {
+    const b = find(id);
+    if (v === 'public' && !(b.maker_id === 'me' && b.status === 'offered')) throw new Error('Only the person who made the bet can make it public, before it’s answered');
+    return patch(b, { visibility: v });
+  },
+
+  async feed() {
+    const mine = (id: string | null) => !!id && (id === 'me' || follows.has(`me>${id}`));
+    return bets
+      .filter((b) => b.visibility === 'public' && ACCEPTED.includes(b.status) && (mine(b.maker_id) || mine(b.taker_id)))
+      .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+      .map(card);
+  },
+  async betView(id): Promise<BetDetail | null> {
+    const b = bets.find((x) => x.id === id);
+    if (!b || !canView(b)) return null;
+    return { ...card(b), thread: [...(comments[id] ?? [])], watcher_people: [...(watchers[id] ?? [])].map((w) => lite(w)!).filter(Boolean) };
+  },
+  async userProfile(id): Promise<UserProfile | null> {
+    const p = lite(id);
+    if (!p) return null;
+    const involved = bets.filter((b) => b.maker_id === id || b.taker_id === id);
+    const won = (b: Bet) => (b.outcome === 'maker') === (b.maker_id === id);
+    const decided = involved.filter((b) => ['owed', 'paying', 'paid'].includes(b.status));
+    return {
+      person: p,
+      followers: [...follows].filter((f) => f.endsWith(`>${id}`)).length,
+      following: [...follows].filter((f) => f.startsWith(`${id}>`)).length,
+      i_follow: follows.has(`me>${id}`),
+      follows_me: follows.has(`${id}>me`),
+      wins: decided.filter(won).length,
+      losses: decided.filter((b) => !won(b)).length,
+      bets: involved.filter((b) => canView(b) && ACCEPTED.includes(b.status)).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map(card),
+    };
+  },
+  async searchPeople(q) {
+    const s = q.trim().toLowerCase();
+    if (s.length < 2) return [];
+    return EVERYONE.filter((p) => p.name.toLowerCase().includes(s)).map((p) => ({ ...lite(p.id)!, i_follow: follows.has(`me>${p.id}`) }));
+  },
+  async myReferrals() {
+    return 2;
+  },
+  // Mirrors the server's leaderboard(): you + people you follow, aggregates only, 5-wins-per-opponent cap (biggest first).
+  async leaderboard(window): Promise<LeaderRow[]> {
+    const since = window === 'all' ? 0 : Date.now() - 30 * 864e5;
+    const pool = ['me', ...[...follows].filter((f) => f.startsWith('me>')).map((f) => f.slice(3))];
+    const decided = bets
+      .filter((b) => ['owed', 'paying', 'paid'].includes(b.status) && (b.outcome === 'maker' || b.outcome === 'taker') && b.taker_id)
+      .map((b) => ({
+        b,
+        winner: (b.outcome === 'maker' ? b.maker_id : b.taker_id)!,
+        loser: (b.outcome === 'maker' ? b.taker_id : b.maker_id)!,
+        cash: cashAmount(owedOf(b)),
+        at: new Date(b.settled_at ?? b.updated_at).getTime(),
+      }));
+    const recent = decided.filter((d) => d.at >= since);
+    const counted = new Set<string>();
+    const byPair = new Map<string, typeof recent>();
+    recent.forEach((d) => byPair.set(`${d.winner}>${d.loser}`, [...(byPair.get(`${d.winner}>${d.loser}`) ?? []), d]));
+    byPair.forEach((list) => list.sort((x, y) => (y.cash ?? 0) - (x.cash ?? 0) || y.at - x.at).slice(0, 5).forEach((d) => counted.add(d.b.id)));
+    return pool.map((id) => {
+      const p = lite(id)!;
+      const won = recent.filter((d) => d.winner === id && counted.has(d.b.id));
+      const lost = recent.filter((d) => d.loser === id);
+      const paid = lost.filter((d) => d.b.status === 'paid');
+      const mine = decided.filter((d) => d.winner === id || d.loser === id).sort((x, y) => y.at - x.at);
+      const firstLoss = mine.findIndex((d) => d.winner !== id);
+      return {
+        id, name: id === 'me' ? me?.name ?? 'You' : p.name, avatar_url: p.avatar_url, me: id === 'me',
+        wins: won.length, losses: lost.length,
+        cash_won: won.reduce((s, d) => s + (d.cash ?? 0), 0), cash_lost: lost.reduce((s, d) => s + (d.cash ?? 0), 0),
+        cash_bets: [...won, ...lost].filter((d) => d.cash !== null).length,
+        debts: lost.length, paid: paid.length,
+        avg_days: paid.length ? Math.round((paid.reduce((s, d) => s + (new Date(d.b.paid_at!).getTime() - d.at), 0) / paid.length / 864e5) * 10) / 10 : null,
+        still_owes: decided.filter((d) => d.loser === id && (d.b.status === 'owed' || d.b.status === 'paying')).length,
+        made: bets.filter((b) => b.maker_id === id && new Date(b.created_at).getTime() >= since).length,
+        accepted: bets.filter((b) => b.taker_id === id && b.accepted_at && new Date(b.accepted_at).getTime() >= since).length,
+        streak: firstLoss === -1 ? mine.length : firstLoss,
+      };
+    });
+  },
+  async myFollows() {
+    return [...follows].filter((f) => f.startsWith('me>')).map((f) => f.slice(3));
+  },
+  async setFollow(id, on) {
+    if (on) follows.add(`me>${id}`);
+    else follows.delete(`me>${id}`);
+    emit();
+  },
+  async followMany(ids) {
+    let n = 0;
+    ids.forEach((id) => { if (!follows.has(`me>${id}`)) { follows.add(`me>${id}`); n++; } });
+    emit();
+    return n;
+  },
+  async setWatch(id, on) {
+    const s = (watchers[id] ??= new Set());
+    if (on) s.add('me');
+    else s.delete('me');
+    emit();
+  },
+  async addComment(id, body) {
+    say(id, 'me', body.trim(), new Date().toISOString());
+    emit();
+    const b = bets.find((x) => x.id === id);
+    const f = b && friendFor(b);
+    if (b && f && isParty(b)) later(() => {
+      const comebacks = ['We’ll see about that', 'Screenshot this', 'Bold words', 'Start saving up'];
+      say(id, f.id, comebacks[Math.floor(Math.random() * comebacks.length)], new Date().toISOString());
+      emit();
+      localPush(`${first(f)} on “${b.terms}”`, 'Replied to your trash talk', id);
+    }, 3500);
+  },
+
+  async registerPushToken() {},
+  async unregisterPushToken() {},
+};

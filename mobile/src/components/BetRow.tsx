@@ -1,0 +1,42 @@
+import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { dueLabel, stakesLine, type View as BetView } from '@/lib/bets';
+import { field, useTheme } from '@/lib/theme';
+import { useData } from '@/state/data';
+import { Avatar, Press, T } from './ui';
+
+/**
+ * One of your bets in a list: who and what state in color, the bet in heavy type, the stakes in the ledger face.
+ * No card chrome; rows sit on the page separated by hairlines.
+ */
+export function BetRow({ v, first }: { v: BetView; first?: boolean }) {
+  const t = useTheme();
+  const { nameFor, imageFor } = useData();
+  const name = nameFor(v.theirPhone, v.theirId);
+  const f = field(t, v);
+  const statusColor = v.closed ? t.ink3 : f.bg === t.ink ? t.ink2 : f.bg;
+  const due = v.bet.status === 'offered' || v.bet.status === 'live' ? dueLabel(v.bet.settle_by, v.bet.settle_label).toLowerCase() : null;
+  const money = ['owed', 'paying', 'paid'].includes(v.bet.status) ? v.owedNow : stakesLine(v.bet, v.myOutcome);
+
+  return (
+    <Press
+      onPress={() => router.push({ pathname: '/bet/[id]', params: { id: v.bet.id } })}
+      scaleTo={0.985}
+      style={[st.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}
+      accessibilityLabel={`${v.line}: ${v.bet.terms}`}
+    >
+      <Avatar name={name} seed={v.theirPhone} image={imageFor(v.theirPhone, v.theirId)} size={42} />
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <T v="bodyStrong" c={statusColor} lines={1}>{v.line}</T>
+        <T v="betSm" c={v.closed ? t.ink2 : t.ink} lines={3}>{v.bet.terms}</T>
+        <T v="mono" c={v.overdue ? t.bad : t.ink3} lines={1}>
+          {money.toLowerCase()}{due ? `  ·  ${due}` : ''}{v.bet.visibility === 'private' ? '  ·  private' : ''}
+        </T>
+      </View>
+    </Press>
+  );
+}
+
+const st = StyleSheet.create({
+  row: { flexDirection: 'row', gap: 14, paddingVertical: 16, alignItems: 'flex-start' },
+});

@@ -1,0 +1,570 @@
+<title>Shake On It</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a ledger of torn ticket stubs on a cool desk; numbered seam on the left, the bet on the right, a rubber stamp for status. */
+:root {
+  --ground: #E7ECF2;
+  --paper: #FFFFFF;
+  --ink: #141A26;
+  --muted: #5A6476;
+  --rule: #CBD3DE;
+  --soft: #F3F6FA;
+  --cobalt: #2643D6;
+  --on-cobalt: #FFFFFF;
+  --amber: #A85F00;
+  --green: #1D7346;
+  --red: #C0352A;
+  --grey: #737D8E;
+  --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #0E1219; --paper: #171D28; --ink: #E7EBF2; --muted: #98A2B4; --rule: #2B3445; --soft: #1E2533;
+    --cobalt: #8096FF; --on-cobalt: #0E1219; --amber: #E9A440; --green: #52C68A; --red: #FF7C70; --grey: #8C95A6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --ground: #0E1219; --paper: #171D28; --ink: #E7EBF2; --muted: #98A2B4; --rule: #2B3445; --soft: #1E2533;
+  --cobalt: #8096FF; --on-cobalt: #0E1219; --amber: #E9A440; --green: #52C68A; --red: #FF7C70; --grey: #8C95A6;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--ground); color: var(--ink); font: 15px/1.5 var(--body); }
+.wrap { max-width: 760px; margin: 0 auto; padding-inline: 16px; padding-block: 28px 64px; display: grid; gap: 22px; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--cobalt); outline-offset: 2px; }
+
+/* Masthead */
+.mast { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 14px; }
+.mast h1 { margin: 0; font: 800 clamp(34px, 7vw, 52px)/0.95 var(--display); letter-spacing: -0.02em; }
+.mast h1 span { color: var(--cobalt); }
+.mast p { margin: 6px 0 0; color: var(--muted); max-width: 44ch; }
+.btn { border: 1.5px solid var(--ink); background: transparent; border-radius: 999px; padding: 7px 15px; font-weight: 600; font-size: 14px; }
+.btn:hover { background: var(--soft); }
+.btn.primary { background: var(--cobalt); border-color: var(--cobalt); color: var(--on-cobalt); }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.quiet { border-color: var(--rule); color: var(--muted); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Notices */
+.notice { border: 1.5px dashed var(--rule); border-radius: 10px; padding: 12px 14px; color: var(--muted); background: var(--soft); }
+.notice strong { color: var(--ink); }
+
+/* Summary */
+.tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block: 1.5px solid var(--ink); }
+.tally div { padding: 10px 12px; display: grid; gap: 2px; }
+.tally div + div { border-left: 1px solid var(--rule); }
+.tally b { font: 700 28px/1 var(--display); font-variant-numeric: tabular-nums; }
+.tally span { font: 500 11px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.tally .hot b { color: var(--red); }
+.tally .owe b { color: var(--amber); }
+
+/* Composer */
+.composer { background: var(--paper); border-radius: 14px; padding: 20px; display: grid; gap: 16px; border: 1.5px solid var(--rule); }
+.composer h2 { margin: 0; font: 700 22px/1.2 var(--display); }
+.field { display: grid; gap: 5px; min-width: 0; }
+.field label { font: 500 11px/1.2 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.field input, .field textarea { width: 100%; border: 1.5px solid var(--rule); background: var(--paper); border-radius: 8px; padding: 9px 11px; }
+.field input:focus, .field textarea:focus { border-color: var(--cobalt); outline: none; }
+.field textarea { resize: vertical; min-height: 64px; }
+.vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px; align-items: start; }
+.vs .party { display: grid; gap: 10px; padding: 12px; background: var(--soft); border-radius: 10px; min-width: 0; }
+.vs .v { font: 800 18px var(--display); color: var(--muted); align-self: center; }
+.row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.form-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.err { color: var(--red); font-size: 13px; margin: 0; }
+
+/* Tabs */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tab { border: 1.5px solid transparent; background: transparent; border-radius: 999px; padding: 6px 13px; font-weight: 600; color: var(--muted); }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--ground); }
+.tab .n { font: 500 12px var(--mono); margin-left: 4px; opacity: 0.8; }
+
+/* Stubs */
+.list { display: grid; gap: 14px; }
+.stub { position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr); background: var(--paper); border-radius: 12px; }
+.stub .seam { position: relative; border-right: 2px dashed var(--rule); padding: 16px 8px; display: grid; align-content: start; justify-items: center; gap: 10px; text-align: center; }
+.stub .seam::before, .stub .seam::after { content: ""; position: absolute; right: -9px; width: 16px; height: 16px; border-radius: 50%; background: var(--ground); }
+.stub .seam::before { top: -8px; }
+.stub .seam::after { bottom: -8px; }
+.num { font: 500 11px/1.2 var(--mono); color: var(--muted); letter-spacing: 0.06em; }
+.num b { display: block; font: 700 20px/1.1 var(--display); color: var(--ink); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.stamp { display: inline-block; font: 800 10px/1.15 var(--display); letter-spacing: 0.1em; text-transform: uppercase; border: 2px solid currentColor; border-radius: 4px; padding: 3px 5px; transform: rotate(-7deg); max-width: 72px; }
+.st-proposed { color: var(--grey); border-style: dashed; }
+.st-live { color: var(--cobalt); }
+.st-due { color: var(--red); }
+.st-owed { color: var(--amber); }
+.st-paid { color: var(--green); }
+.st-push, .st-void { color: var(--grey); }
+.body { padding: 16px 18px; display: grid; gap: 12px; min-width: 0; }
+.claim { margin: 0; font: 700 20px/1.25 var(--display); text-wrap: balance; overflow-wrap: anywhere; }
+.void .claim { text-decoration: line-through; text-decoration-thickness: 2px; color: var(--muted); }
+.sides { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.side { background: var(--soft); border-radius: 9px; padding: 10px 12px; display: grid; gap: 4px; align-content: start; min-width: 0; border: 1.5px solid transparent; }
+.side.won { border-color: var(--green); }
+.side.lost { opacity: 0.7; }
+.side-name { font-weight: 600; overflow-wrap: anywhere; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.side-name em { font: 500 10px var(--mono); font-style: normal; text-transform: uppercase; letter-spacing: 0.08em; color: var(--green); }
+.side-claim { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.shook { font: 500 11px var(--mono); color: var(--cobalt); }
+.unshook { font: 500 11px var(--mono); color: var(--muted); }
+.shake { justify-self: start; margin-top: 2px; border: 1.5px solid var(--cobalt); color: var(--cobalt); background: transparent; border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 600; }
+.shake:hover { background: var(--cobalt); color: var(--on-cobalt); }
+.stakes { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.stakes .k { font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.stakes .v { font-weight: 600; overflow-wrap: anywhere; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 400 12px/1.5 var(--mono); color: var(--muted); }
+.meta .late { color: var(--red); font-weight: 500; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.confirm { display: grid; gap: 8px; padding: 12px; border-radius: 9px; background: var(--soft); }
+.confirm p { margin: 0; font-weight: 600; }
+.copybox { width: 100%; min-height: 70px; border: 1.5px solid var(--rule); border-radius: 8px; padding: 8px; background: var(--paper); font: 13px/1.4 var(--mono); }
+details.log summary { cursor: pointer; font: 500 12px var(--mono); color: var(--muted); }
+details.log ol { list-style: none; margin: 8px 0 0; padding: 0 0 0 12px; border-left: 2px solid var(--rule); display: grid; gap: 6px; }
+details.log li { font-size: 13px; display: grid; }
+details.log time { font: 400 11px var(--mono); color: var(--muted); }
+
+/* Standings */
+.board { background: var(--paper); border-radius: 12px; padding: 6px 0; overflow-x: auto; }
+.board table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.board th { text-align: left; font: 500 11px var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); padding: 10px 16px; border-bottom: 1.5px solid var(--rule); }
+.board td { padding: 10px 16px; border-bottom: 1px solid var(--rule); }
+.board tr:last-child td { border-bottom: 0; }
+.board td.num-c, .board th.num-c { text-align: right; }
+.board td.owes { color: var(--amber); font-weight: 600; }
+.debts { display: grid; gap: 8px; }
+.debts h3 { margin: 8px 0 0; font: 700 17px var(--display); }
+.debt { background: var(--paper); border-radius: 10px; padding: 10px 14px; border-left: 4px solid var(--amber); overflow-wrap: anywhere; }
+.debt small { display: block; font: 400 11px var(--mono); color: var(--muted); }
+
+.empty { text-align: center; padding: 36px 16px; border: 1.5px dashed var(--rule); border-radius: 12px; color: var(--muted); display: grid; gap: 10px; justify-items: center; }
+.empty h3 { margin: 0; font: 700 20px var(--display); color: var(--ink); }
+.steps { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: center; font: 500 12px var(--mono); }
+.steps span b { color: var(--cobalt); }
+
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--ground); padding: 9px 16px; border-radius: 999px; font-size: 14px; max-width: calc(100% - 32px); }
+
+@media (max-width: 560px) {
+  .vs { grid-template-columns: minmax(0, 1fr); }
+  .vs .v { justify-self: center; }
+  .row3 { grid-template-columns: minmax(0, 1fr); }
+  .sides { grid-template-columns: minmax(0, 1fr); }
+  .stub { grid-template-columns: 64px minmax(0, 1fr); }
+  .stamp { font-size: 9px; max-width: 56px; padding: 2px 4px; }
+  .body { padding: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="mast">
+    <div>
+      <h1>Shake <span>On</span> It</h1>
+      <p>The record for friendly bets. Who said what, what's on the line, and who still owes.</p>
+    </div>
+    <button class="btn primary" id="new-btn" type="button">New bet</button>
+  </header>
+
+  <div id="notice"></div>
+
+  <section class="composer" id="composer" hidden>
+    <h2>Write it down</h2>
+    <form id="bet-form" novalidate>
+      <div style="display:grid;gap:14px">
+        <div class="field">
+          <label for="f-claim">The bet</label>
+          <input id="f-claim" maxlength="160" placeholder="Will the Knicks win 50 games this season?">
+        </div>
+        <div class="vs">
+          <div class="party">
+            <div class="field"><label for="f-a-name">Person 1</label><input id="f-a-name" maxlength="40" placeholder="Name"></div>
+            <div class="field"><label for="f-a-side">Their call</label><input id="f-a-side" maxlength="120" placeholder="Yes, 50 or more"></div>
+          </div>
+          <div class="v">vs</div>
+          <div class="party">
+            <div class="field"><label for="f-b-name">Person 2</label><input id="f-b-name" maxlength="40" placeholder="Name"></div>
+            <div class="field"><label for="f-b-side">Their call</label><input id="f-b-side" maxlength="120" placeholder="No, 49 or fewer"></div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="f-stakes">Loser owes</label>
+          <input id="f-stakes" maxlength="120" placeholder="A steak dinner at Peter Luger">
+        </div>
+        <div class="row3">
+          <div class="field"><label for="f-due">Settle by</label><input id="f-due" type="date"></div>
+          <div class="field"><label for="f-judge">Decided by</label><input id="f-judge" maxlength="80" placeholder="Final NBA standings"></div>
+          <div class="field"><label for="f-witness">Witness</label><input id="f-witness" maxlength="40" placeholder="Optional"></div>
+        </div>
+        <p class="err" id="form-err" hidden></p>
+        <div class="form-actions">
+          <button class="btn quiet" type="button" id="cancel-btn">Cancel</button>
+          <button class="btn primary" type="submit" id="save-btn">Put it on record</button>
+        </div>
+      </div>
+    </form>
+  </section>
+
+  <div class="tally" id="tally" aria-label="Summary"></div>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Bets"></nav>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+const S = { db: null, user: null, me: null, canWrite: true, offline: false, loaded: false, error: null,
+            bets: [], tab: "open", ui: {}, busy: new Set() };
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid == null || kid === false) continue;
+    el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return el;
+}
+
+function today() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function fmtDay(s) {
+  if (!s) return "";
+  const [y, m, d] = s.slice(0, 10).split("-").map(Number);
+  const opts = { month: "short", day: "numeric" };
+  if (y !== new Date().getFullYear()) opts.year = "numeric";
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, opts);
+}
+function fmtWhen(iso) {
+  return new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+function daysBetween(a, b) {
+  const p = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((p(b) - p(a)) / 86400000);
+}
+
+// Phase is derived from stored status + shakes + due date.
+function phase(b) {
+  if (b.status === "void") return "void";
+  if (b.status === "paid") return "paid";
+  if (b.status === "settled") return b.winner === "push" ? "push" : "owed";
+  if (b.shakes && b.shakes.a && b.shakes.b) return b.due && b.due < today() ? "due" : "live";
+  return "proposed";
+}
+const STAMP = { proposed: "Needs a shake", live: "Shaken", due: "Overdue", owed: "Unpaid", paid: "Paid up", push: "Push", void: "Called off" };
+const TABS = [
+  { id: "open", label: "Open", phases: ["proposed", "live", "due"] },
+  { id: "settle", label: "Settle up", phases: ["owed"] },
+  { id: "closed", label: "Closed", phases: ["paid", "push", "void"] },
+  { id: "standings", label: "Standings" },
+];
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600);
+}
+function handleErr(e) {
+  const code = e && e.code;
+  if (code === "invalid_argument") { S.canWrite = false; toast("This ledger is view-only for you."); }
+  else if (code === "quota_exceeded") toast("The ledger is full. Clear out old bets to add more.");
+  else toast("Couldn't save that. Try again.");
+}
+
+// Ordinal numbers: oldest bet is No. 1.
+function numbering() {
+  const sorted = [...S.bets].sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
+  const map = {}; sorted.forEach((b, i) => { map[b.id] = i + 1; });
+  return map;
+}
+
+async function act(b, patch, ev) {
+  if (S.busy.has(b.id) || !S.db) return;
+  S.busy.add(b.id); render();
+  const log = [...(b.log || []), { at: new Date().toISOString(), by: S.me, ev }];
+  try { await S.db.collection("bets").doc(b.id).update({ ...patch, log }); delete S.ui[b.id]; }
+  catch (e) { handleErr(e); }
+  finally { S.busy.delete(b.id); render(); }
+}
+
+function shake(b, key) {
+  const other = key === "a" ? "b" : "a";
+  const now = new Date().toISOString();
+  const both = b.shakes && b.shakes[other];
+  const name = (b[key] && b[key].name) || "Someone";
+  act(b, { shakes: { [key]: now }, ...(both ? { status: "live" } : {}) }, both ? name + " shook. It's on." : name + " shook");
+}
+
+function reminderText(b) {
+  const w = b[b.winner], l = b[b.winner === "a" ? "b" : "a"];
+  return `${l.name}, the bet is settled: "${b.claim}". ${w.name} won${w.side ? ` ("${w.side}")` : ""}. ` +
+    `You owe: ${b.stakes}. Settled ${fmtDay(b.settledAt)}. It's on the record at Shake On It.`;
+}
+async function copyReminder(b) {
+  const text = reminderText(b);
+  try { await navigator.clipboard.writeText(text); toast("Reminder copied"); }
+  catch { S.ui[b.id] = "copy"; render(); }
+}
+
+/* ---------- render ---------- */
+let renderSeq = 0;
+async function render() {
+  const seq = ++renderSeq;
+  // Resolve who did what in each bet's record.
+  const ids = [...new Set(S.bets.flatMap(b => (b.log || []).map(x => x.by)).filter(Boolean))];
+  let people = {};
+  if (S.user && ids.length) { try { people = await S.user.profiles(ids); } catch { people = {}; } }
+  if (seq !== renderSeq) return;
+
+  renderNotice(); renderTally(); renderTabs();
+  const main = document.getElementById("main");
+  main.replaceChildren(S.tab === "standings" ? standings() : list(people));
+  document.getElementById("new-btn").disabled = S.offline || !S.canWrite;
+}
+
+function renderNotice() {
+  const n = document.getElementById("notice");
+  let msg = null;
+  if (S.offline) msg = h("div", { class: "notice" }, h("strong", { text: "Sign in to use the ledger. " }), "Bets are saved to a shared record, so this page needs to be open in Claude while you're signed in.");
+  else if (S.error) msg = h("div", { class: "notice" }, h("strong", { text: "The ledger couldn't load. " }), "Reload the page to try again.");
+  else if (!S.canWrite) msg = h("div", { class: "notice" }, h("strong", { text: "View only. " }), "You can see every bet, but only people the owner adds as editors can write bets down or settle them.");
+  n.replaceChildren(...(msg ? [msg] : []));
+}
+
+function renderTally() {
+  const ph = S.bets.map(phase);
+  const live = ph.filter(p => p === "live" || p === "proposed" || p === "due").length;
+  const due = ph.filter(p => p === "due").length;
+  const owed = ph.filter(p => p === "owed").length;
+  const cell = (n, label, cls) => h("div", { class: cls || null }, h("b", { text: S.loaded ? n : "–" }), h("span", { text: label }));
+  document.getElementById("tally").replaceChildren(
+    cell(live, "Open bets"), cell(due, "Past settle date", due ? "hot" : null), cell(owed, "Unpaid debts", owed ? "owe" : null));
+}
+
+function renderTabs() {
+  const ph = S.bets.map(phase);
+  document.getElementById("tabs").replaceChildren(...TABS.map(t => {
+    const n = t.phases ? ph.filter(p => t.phases.includes(p)).length : null;
+    return h("button", { class: "tab", role: "tab", type: "button", "aria-selected": String(S.tab === t.id),
+      onclick: () => { S.tab = t.id; try { localStorage.setItem("soi-tab", t.id); } catch {} render(); } },
+      t.label, n != null && S.loaded ? h("span", { class: "n", text: n }) : null);
+  }));
+}
+
+function emptyState() {
+  const t = TABS.find(x => x.id === S.tab);
+  if (!S.loaded) return h("div", { class: "empty" }, h("p", { text: "Opening the ledger…" }));
+  if (S.bets.length === 0) {
+    return h("div", { class: "empty" },
+      h("h3", { text: "No bets on record yet" }),
+      h("p", { text: "Write down the next argument that ends in “wanna bet?”" }),
+      h("div", { class: "steps" },
+        h("span", null, h("b", { text: "1 " }), "Write the terms"),
+        h("span", null, h("b", { text: "2 " }), "Both sides shake"),
+        h("span", null, h("b", { text: "3 " }), "Settle it"),
+        h("span", null, h("b", { text: "4 " }), "Mark it paid")),
+      S.canWrite && !S.offline ? h("button", { class: "btn primary", type: "button", onclick: openComposer, text: "Write down the first bet" }) : null);
+  }
+  const copy = { open: "Nothing open. Everyone's square for now.", settle: "No unpaid debts. Nobody owes anybody.", closed: "Nothing closed yet." };
+  return h("div", { class: "empty" }, h("p", { text: copy[t.id] }));
+}
+
+function list(people) {
+  const t = TABS.find(x => x.id === S.tab);
+  const nums = numbering();
+  let rows = S.bets.filter(b => t.phases.includes(phase(b)));
+  if (S.tab === "open") rows.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+  else if (S.tab === "settle") rows.sort((a, b) => (a.settledAt || "").localeCompare(b.settledAt || ""));
+  else rows.sort((a, b) => (lastAt(b)).localeCompare(lastAt(a)));
+  if (!rows.length) return emptyState();
+  return h("div", { class: "list" }, rows.map(b => stub(b, nums[b.id], people)));
+}
+function lastAt(b) { const l = b.log || []; return (l.length ? l[l.length - 1].at : b.createdAt) || ""; }
+
+function stub(b, num, people) {
+  const p = phase(b), busy = S.busy.has(b.id), ui = S.ui[b.id] || "";
+  const can = S.canWrite && !S.offline;
+  const A = b.a || {}, B = b.b || {};
+  const settled = p === "owed" || p === "paid";
+
+  const side = (x, key) => {
+    const shookAt = b.shakes && b.shakes[key];
+    const won = settled && b.winner === key, lost = settled && b.winner && b.winner !== key;
+    return h("div", { class: "side" + (won ? " won" : "") + (lost ? " lost" : "") },
+      h("div", { class: "side-name" }, h("span", { text: x.name || "Unnamed" }), won ? h("em", { text: "Won" }) : null),
+      h("div", { class: "side-claim", text: x.side ? "“" + x.side + "”" : "No call written" }),
+      shookAt ? h("div", { class: "shook", text: "Shook " + fmtWhen(shookAt) })
+        : p === "proposed" ? (can
+          ? h("button", { class: "shake", type: "button", disabled: busy, onclick: () => shake(b, key), text: "Shake as " + (x.name || "this side") })
+          : h("div", { class: "unshook", text: "Hasn't shaken" }))
+        : null);
+  };
+
+  const meta = [];
+  if (b.due) {
+    const d = daysBetween(today(), b.due);
+    const late = (p === "live" || p === "due" || p === "proposed") && d < 0;
+    const when = p === "live" || p === "proposed" ? (d === 0 ? " (today)" : d > 0 ? ` (in ${d}d)` : ` (${-d}d late)`) : "";
+    meta.push(h("span", { class: late ? "late" : null, text: "Settle by " + fmtDay(b.due) + when }));
+  }
+  if (b.judge) meta.push(h("span", { text: "Decided by " + b.judge }));
+  if (b.witness) meta.push(h("span", { text: "Witness " + b.witness }));
+  if (b.settledAt) meta.push(h("span", { text: "Settled " + fmtDay(b.settledAt) }));
+  if (b.paidAt) meta.push(h("span", { text: "Paid " + fmtDay(b.paidAt) }));
+
+  let actions = null;
+  if (can && !busy) {
+    if (ui === "settle") {
+      actions = h("div", { class: "confirm" }, h("p", { text: "Who won?" }),
+        h("div", { class: "actions" },
+          h("button", { class: "btn primary", type: "button", text: A.name || "Person 1",
+            onclick: () => act(b, { status: "settled", winner: "a", settledAt: new Date().toISOString() }, `Settled: ${A.name} won`) }),
+          h("button", { class: "btn primary", type: "button", text: B.name || "Person 2",
+            onclick: () => act(b, { status: "settled", winner: "b", settledAt: new Date().toISOString() }, `Settled: ${B.name} won`) }),
+          h("button", { class: "btn", type: "button", text: "Push",
+            onclick: () => act(b, { status: "settled", winner: "push", settledAt: new Date().toISOString() }, "Settled as a push. Nobody owes.") }),
+          h("button", { class: "btn quiet", type: "button", text: "Cancel", onclick: () => { delete S.ui[b.id]; render(); } })));
+    } else if (ui === "void") {
+      actions = h("div", { class: "confirm" }, h("p", { text: "Call off this bet? It stays in the record as called off." }),
+        h("div", { class: "actions" },
+          h("button", { class: "btn", type: "button", text: "Call it off", onclick: () => act(b, { status: "void" }, "Called off") }),
+          h("button", { class: "btn quiet", type: "button", text: "Keep it", onclick: () => { delete S.ui[b.id]; render(); } })));
+    } else if (ui === "copy") {
+      actions = h("div", { class: "confirm" }, h("p", { text: "Copy this and send it:" }),
+        h("textarea", { class: "copybox", id: "copy-" + b.id, readonly: true, text: reminderText(b), onfocus: e => e.target.select() }),
+        h("div", { class: "actions" }, h("button", { class: "btn quiet", type: "button", text: "Done", onclick: () => { delete S.ui[b.id]; render(); } })));
+    } else if (p === "proposed") {
+      actions = h("div", { class: "actions" },
+        h("button", { class: "btn quiet", type: "button", text: "Call it off", onclick: () => { S.ui[b.id] = "void"; render(); } }));
+    } else if (p === "live" || p === "due") {
+      actions = h("div", { class: "actions" },
+        h("button", { class: "btn primary", type: "button", text: "Settle it", onclick: () => { S.ui[b.id] = "settle"; render(); } }),
+        h("button", { class: "btn quiet", type: "button", text: "Call it off", onclick: () => { S.ui[b.id] = "void"; render(); } }));
+    } else if (p === "owed") {
+      const loser = b.winner === "a" ? B : A;
+      actions = h("div", { class: "actions" },
+        h("button", { class: "btn primary", type: "button", text: "Mark paid",
+          onclick: () => act(b, { status: "paid", paidAt: new Date().toISOString() }, `${loser.name} paid up`) }),
+        h("button", { class: "btn", type: "button", text: "Copy reminder", onclick: () => copyReminder(b) }));
+    }
+  } else if (busy) actions = h("div", { class: "meta", text: "Saving…" });
+
+  const log = b.log || [];
+  return h("article", { class: "stub" + (p === "void" ? " void" : "") },
+    h("div", { class: "seam" },
+      h("div", { class: "num" }, "NO.", h("b", { text: String(num || 0).padStart(3, "0") })),
+      h("span", { class: "stamp st-" + p, text: STAMP[p] })),
+    h("div", { class: "body" },
+      h("h3", { class: "claim", text: b.claim || "Untitled bet" }),
+      h("div", { class: "sides" }, side(A, "a"), side(B, "b")),
+      h("div", { class: "stakes" }, h("span", { class: "k", text: "Loser owes" }), h("span", { class: "v", text: b.stakes || "Not set" })),
+      meta.length ? h("div", { class: "meta" }, meta) : null,
+      actions,
+      log.length ? h("details", { class: "log" },
+        h("summary", { text: `Record · ${log.length} ${log.length === 1 ? "entry" : "entries"}` }),
+        h("ol", null, log.map(x => h("li", null,
+          h("time", { datetime: x.at, text: fmtWhen(x.at) + " · " + (x.by && people[x.by] && people[x.by].name || "Someone") }),
+          h("span", { text: x.ev }))))) : null));
+}
+
+function standings() {
+  const ppl = new Map();
+  const get = name => {
+    const k = (name || "").trim().toLowerCase();
+    if (!ppl.has(k)) ppl.set(k, { name: (name || "Unnamed").trim(), w: 0, l: 0, p: 0, owes: 0 });
+    return ppl.get(k);
+  };
+  const debts = [];
+  for (const b of S.bets) {
+    const ph = phase(b);
+    if (ph === "push") { get(b.a?.name).p++; get(b.b?.name).p++; }
+    if (ph !== "owed" && ph !== "paid") continue;
+    const w = b[b.winner], l = b[b.winner === "a" ? "b" : "a"];
+    if (!w || !l) continue;
+    get(w.name).w++; get(l.name).l++;
+    if (ph === "owed") { get(l.name).owes++; debts.push({ b, w, l }); }
+  }
+  if (!ppl.size) return h("div", { class: "empty" }, h("h3", { text: "No results yet" }),
+    h("p", { text: "Standings fill in once bets get settled." }));
+  const rows = [...ppl.values()].sort((a, b) => (b.w - b.l) - (a.w - a.l) || b.w - a.w || a.name.localeCompare(b.name));
+  const pct = r => (r.w + r.l) ? Math.round(100 * r.w / (r.w + r.l)) + "%" : "–";
+  return h("div", { style: "display:grid;gap:16px" },
+    h("div", { class: "board" }, h("table", null,
+      h("thead", null, h("tr", null, h("th", { text: "Name" }), h("th", { class: "num-c", text: "W" }), h("th", { class: "num-c", text: "L" }),
+        h("th", { class: "num-c", text: "Push" }), h("th", { class: "num-c", text: "Win %" }), h("th", { class: "num-c", text: "Owes" }))),
+      h("tbody", null, rows.map(r => h("tr", null, h("td", { text: r.name }), h("td", { class: "num-c", text: r.w }), h("td", { class: "num-c", text: r.l }),
+        h("td", { class: "num-c", text: r.p }), h("td", { class: "num-c", text: pct(r) }), h("td", { class: "num-c" + (r.owes ? " owes" : ""), text: r.owes || "–" })))))),
+    debts.length ? h("div", { class: "debts" }, h("h3", { text: "Outstanding" }),
+      debts.sort((x, y) => (x.b.settledAt || "").localeCompare(y.b.settledAt || "")).map(({ b, w, l }) => h("div", { class: "debt" },
+        `${l.name} owes ${w.name}: ${b.stakes}`,
+        h("small", { text: `${b.claim} · settled ${fmtDay(b.settledAt)}, ${daysBetween(b.settledAt.slice(0, 10), today())}d ago` })))) : null);
+}
+
+/* ---------- composer ---------- */
+const FIELDS = ["f-claim", "f-a-name", "f-a-side", "f-b-name", "f-b-side", "f-stakes", "f-due", "f-judge", "f-witness"];
+function openComposer() {
+  const c = document.getElementById("composer"); c.hidden = false;
+  document.getElementById("f-claim").focus();
+}
+function closeComposer() {
+  document.getElementById("composer").hidden = true;
+  document.getElementById("form-err").hidden = true;
+}
+document.getElementById("new-btn").addEventListener("click", openComposer);
+document.getElementById("cancel-btn").addEventListener("click", closeComposer);
+document.getElementById("bet-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const v = id => document.getElementById(id).value.trim();
+  const err = document.getElementById("form-err");
+  const missing = [["f-claim", "the bet"], ["f-a-name", "Person 1"], ["f-b-name", "Person 2"], ["f-stakes", "what the loser owes"]].filter(([id]) => !v(id));
+  if (missing.length) { err.textContent = "Add " + missing.map(m => m[1]).join(", ") + "."; err.hidden = false; return; }
+  if (!S.db) { err.textContent = "Sign in to save bets."; err.hidden = false; return; }
+  const btn = document.getElementById("save-btn"); btn.disabled = true;
+  const now = new Date().toISOString();
+  try {
+    await S.db.collection("bets").add({
+      claim: v("f-claim"),
+      a: { name: v("f-a-name"), side: v("f-a-side") },
+      b: { name: v("f-b-name"), side: v("f-b-side") },
+      stakes: v("f-stakes"), due: v("f-due") || null, judge: v("f-judge"), witness: v("f-witness"),
+      status: "proposed", shakes: {}, winner: null, settledAt: null, paidAt: null,
+      createdAt: now, createdBy: S.me, log: [{ at: now, by: S.me, ev: "Written down" }],
+    });
+    FIELDS.forEach(id => { document.getElementById(id).value = ""; });
+    closeComposer(); S.tab = "open"; toast("On the record. Now both sides shake.");
+  } catch (e2) { handleErr(e2); }
+  finally { btn.disabled = false; render(); }
+});
+
+/* ---------- boot ---------- */
+try { const t = localStorage.getItem("soi-tab"); if (TABS.some(x => x.id === t)) S.tab = t; } catch {}
+render();
+(async () => {
+  const use = n => (window.claude && window.claude.use ? window.claude.use(n) : Promise.resolve(null));
+  const [db, user] = await Promise.all([use("db"), use("user")]);
+  S.user = user;
+  if (user) {
+    S.me = await user.id();
+    if ((await user.can("data.write")) === false) S.canWrite = false;
+  }
+  if (!db) { S.offline = true; S.loaded = true; render(); return; }
+  S.db = db;
+  db.collection("bets").onSnapshot(snap => {
+    S.bets = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    S.loaded = true; render();
+  }, e => { S.error = e.code; S.loaded = true; render(); });
+})();
+</script>
