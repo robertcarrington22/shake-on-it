@@ -26,10 +26,8 @@ const SIDES = [
   { label: 'Happens / Doesn’t', mine: 'It happens', theirs: 'It doesn’t' },
   { label: 'Can / Can’t', mine: 'I can', theirs: 'You can’t' },
 ];
+const AMOUNTS = ['10', '20', '50', '100'];
 const STAKES: { label: string; kind: StakesKind }[] = [
-  { label: '$10', kind: 'cash' },
-  { label: '$20', kind: 'cash' },
-  { label: '$50', kind: 'cash' },
   { label: 'Round of drinks', kind: 'drinks' },
   { label: 'Dinner', kind: 'meal' },
   { label: 'Loser’s choice dare', kind: 'dare' },
@@ -61,7 +59,16 @@ function whenChoices(): When[] {
     { label: 'This year', date: ymd(new Date(y, 11, 31)), rough: 'by the end of the year' },
   ];
 }
-const kindOf = (s: string): StakesKind => (/^\s*\$\s?\d/.test(s) ? 'cash' : 'other');
+/** Money boxes show "$25" but keep just the number: digits, one dot, two decimals, up to $999,999. */
+const cleanAmount = (s: string) => {
+  const [whole, ...rest] = s.replace(/[^\d.]/g, '').split('.');
+  const w = whole.replace(/^0+(?=\d)/, '').slice(0, 6);
+  return rest.length ? `${w || '0'}.${rest.join('').slice(0, 2)}` : w;
+};
+const dollars = (a: string) => {
+  const n = Number(a);
+  return a && n > 0 ? `$${Number.isInteger(n) ? n : n.toFixed(2)}` : '';
+};
 const webNoOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null;
 
 export default function NewBet() {
@@ -90,6 +97,9 @@ export default function NewBet() {
   const [stakes, setStakes] = useState(''); // what I owe if I lose (and, when even, what they owe too)
   const [theirStakes, setTheirStakes] = useState(''); // what they owe if they lose (uneven only)
   const [kind, setKind] = useState<StakesKind>('other');
+  const [money, setMoney] = useState(true); // stakes are a dollar amount, or a task you type
+  const [amt, setAmt] = useState(''); // what I owe if I lose, in dollars (money mode)
+  const [theirAmt, setTheirAmt] = useState(''); // what they owe if they lose (money + odds)
   const [when, setWhen] = useState<When>(WHENEVER);
   const [timing, setTiming] = useState(false); // timing choices open on the review screen
   const [described, setDescribed] = useState(''); // "after the Super Bowl"
@@ -99,6 +109,10 @@ export default function NewBet() {
   const [err, setErr] = useState('');
   const termsRef = useRef<TextInput>(null);
 
+  // What each side is on the hook for, as people read it: "$25" or "Loser buys dinner".
+  const mineStake = money ? dollars(amt) : stakes.trim();
+  const theirStake = money ? dollars(theirAmt) : theirStakes.trim();
+
   const idx = ORDER.indexOf(step);
   const them = who?.name.split(' ')[0] ?? 'Them';
   const next = () => { setErr(''); setStep(ORDER[idx + 1]); };
@@ -107,7 +121,7 @@ export default function NewBet() {
   const canNext = {
     who: !!who,
     what: terms.trim().length >= 3 && !!mine.trim() && !!theirs.trim(),
-    stakes: odds ? !!stakes.trim() && !!theirStakes.trim() : !!stakes.trim(),
+    stakes: odds ? !!mineStake && !!theirStake : !!mineStake,
     review: true,
     sent: true,
   }[step];
@@ -119,8 +133,8 @@ export default function NewBet() {
     try {
       const b = await api.createBet({
         takerPhone: who.phone, takerId: who.profileId, takerName: who.name, terms: terms.trim(), makerCall: mine.trim(), takerCall: theirs.trim(),
-        stakes: stakes.trim(), takerStakes: odds ? theirStakes.trim() : null,
-        stakesKind: odds ? kindOf(stakes) : kind, settleBy: when.date, settleLabel: when.rough ?? null, visibility,
+        stakes: mineStake, takerStakes: odds ? theirStake : null,
+        stakesKind: money ? 'cash' : odds ? 'other' : kind, settleBy: when.date, settleLabel: when.rough ?? null, visibility,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setMade(b);
@@ -189,8 +203,8 @@ export default function NewBet() {
             terms={terms.trim()}
             me={{ name: profile?.name ?? 'You', seed: session?.phone ?? 'me', call: mine.trim(), image: profile?.avatar_url }}
             them={{ name: who.name, seed: who.phone || who.profileId || 'x', call: theirs.trim(), image: who.image }}
-            stakes={stakes.trim()}
-            theirStakes={odds ? theirStakes.trim() : null}
+            stakes={mineStake}
+            theirStakes={odds ? theirStake : null}
             settleBy={when.date}
             settleLabel={when.rough ?? null}
             pending="them"
@@ -347,41 +361,75 @@ export default function NewBet() {
           <>
             <T v="display">What’s on the line?</T>
             <View style={[st.toggle, { backgroundColor: t.sunk }]}>
-              {[false, true].map((o) => (
-                <Press key={String(o)} onPress={() => setOdds(o)} style={[st.toggleOpt, odds === o && { backgroundColor: t.ink }]} flex={1}>
-                  <T v="bodyStrong" c={odds === o ? t.bg : t.ink2} center>{o ? 'Different odds' : 'Even'}</T>
+              {[true, false].map((m) => (
+                <Press key={String(m)} onPress={() => setMoney(m)} style={[st.toggleOpt, money === m && { backgroundColor: t.ink }]} flex={1}>
+                  <T v="bodyStrong" c={money === m ? t.bg : t.ink2} center>{m ? 'Money' : 'Something else'}</T>
                 </Press>
               ))}
             </View>
 
             {!odds ? (
-              <>
-                <View>
-                  {STAKES.map((s, i) => (
-                    <Option key={s.label} label={s.label} first={i === 0} on={stakes === s.label}
-                      onPress={() => { setStakes(s.label); setKind(s.kind); }} />
-                  ))}
+              money ? (
+                <View style={{ gap: 14 }}>
+                  <Field
+                    label="loser pays"
+                    value={amt ? `$${amt}` : ''}
+                    onChangeText={(v) => setAmt(cleanAmount(v))}
+                    placeholder="$25"
+                    keyboardType="decimal-pad"
+                    big
+                    accessibilityLabel="Amount the loser pays"
+                  />
+                  <View style={st.wrap}>
+                    {AMOUNTS.map((a) => (
+                      <Press key={a} onPress={() => setAmt(a)} style={[st.chip, { borderColor: amt === a ? t.ink : t.line }, amt === a && { backgroundColor: t.ink }]} accessibilityLabel={`$${a}`}>
+                        <T v="bodyStrong" c={amt === a ? t.bg : t.ink}>${a}</T>
+                      </Press>
+                    ))}
+                  </View>
                 </View>
-                <Field
-                  label="or name it"
-                  value={STAKES.some((s) => s.label === stakes) ? '' : stakes}
-                  onChangeText={(v) => { setStakes(v); setKind(kindOf(v)); }}
-                  placeholder="Loser wears a Duke jersey to class"
-                  maxLength={120}
-                />
-              </>
+              ) : (
+                <View style={{ gap: 14 }}>
+                  <Field
+                    label="loser has to"
+                    value={STAKES.some((s) => s.label === stakes) ? '' : stakes}
+                    onChangeText={(v) => { setStakes(v); setKind('other'); }}
+                    placeholder="Wear a Duke jersey to class"
+                    maxLength={120}
+                  />
+                  <View>
+                    {STAKES.map((s, i) => (
+                      <Option key={s.label} label={s.label} first={i === 0} on={stakes === s.label}
+                        onPress={() => { setStakes(s.label); setKind(s.kind); }} />
+                    ))}
+                  </View>
+                </View>
+              )
             ) : (
               <View style={{ gap: 22 }}>
                 <T v="body" c={t.ink2}>
                   When one side is a long shot. Like: if Miami wins it all you owe {them} $50, but if they don’t, {them} owes you $10.
                 </T>
-                <Field label={`if you lose, you owe ${them.toLowerCase()}`} value={stakes} onChangeText={setStakes} placeholder="$50" big maxLength={120} />
-                <Field label={`if ${them.toLowerCase()} loses, they owe you`} value={theirStakes} onChangeText={setTheirStakes} placeholder="$10" big maxLength={120} />
-                {stakes.trim() && theirStakes.trim() ? (
-                  <T v="mono" c={t.brand}>you risk {stakes.trim()} to win {theirStakes.trim()}</T>
+                {money ? (
+                  <>
+                    <Field label={`if you lose, you owe ${them.toLowerCase()}`} value={amt ? `$${amt}` : ''} onChangeText={(v) => setAmt(cleanAmount(v))} placeholder="$50" keyboardType="decimal-pad" big />
+                    <Field label={`if ${them.toLowerCase()} loses, they owe you`} value={theirAmt ? `$${theirAmt}` : ''} onChangeText={(v) => setTheirAmt(cleanAmount(v))} placeholder="$10" keyboardType="decimal-pad" big />
+                  </>
+                ) : (
+                  <>
+                    <Field label="if you lose, you have to" value={stakes} onChangeText={setStakes} placeholder="Buy dinner" maxLength={120} />
+                    <Field label={`if ${them.toLowerCase()} loses, they have to`} value={theirStakes} onChangeText={setTheirStakes} placeholder="Do 50 push-ups" maxLength={120} />
+                  </>
+                )}
+                {mineStake && theirStake ? (
+                  <T v="mono" c={t.brand}>{money ? `you risk ${mineStake} to win ${theirStake}` : `you: ${mineStake.toLowerCase()} · ${them.toLowerCase()}: ${theirStake.toLowerCase()}`}</T>
                 ) : null}
               </View>
             )}
+
+            <Press onPress={() => setOdds((o) => !o)} accessibilityLabel={odds ? 'Same stakes for both' : 'Different stakes for each side'}>
+              <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>{odds ? 'Same for both of us' : 'Different odds'}</T>
+            </Press>
           </>
         )}
 
@@ -515,6 +563,7 @@ const st = StyleSheet.create({
   progress: { flex: 1, flexDirection: 'row', gap: 4 },
   pseg: { flex: 1, height: 4, borderRadius: 2 },
   terms: { fontFamily: font.black, fontSize: 36, lineHeight: 38, letterSpacing: -1.6, minHeight: 120, textAlignVertical: 'top', padding: 0 },
+  chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 },
   side: { fontFamily: font.heavy, fontSize: 16, letterSpacing: -0.3 },
   callRow: { flexDirection: 'row', gap: 16 },

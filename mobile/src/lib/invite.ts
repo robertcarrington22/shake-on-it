@@ -15,14 +15,13 @@ export function inviteLink(code: string): string | null {
   return BASE ? `${BASE}/?b=${encodeURIComponent(code)}` : null;
 }
 
-/** The text a friend receives: the bet in one line, what they're risking, and where to get the app. */
-export function inviteText(b: Pick<Bet, 'terms' | 'taker_call' | 'stakes' | 'taker_stakes' | 'invite_code'>, fromName: string): string {
+/** The text a friend receives. It only says a bet is waiting; the bet itself stays behind the link. */
+export function inviteText(b: Pick<Bet, 'invite_code'>, fromName: string): string {
   const me = fromName.split(' ')[0] || 'A friend';
-  const risk = b.taker_stakes ?? b.stakes;
-  const money = b.taker_stakes ? `You risk ${risk} to win ${b.stakes}.` : `Loser owes ${b.stakes}.`;
   const link = inviteLink(b.invite_code);
-  return `${me} bet you: “${b.terms}”. You’d have “${b.taker_call}”. ${money} ` +
-    (link ? `Accept or pass: ${link}` : 'Get the Shake On It app and sign up with this number to accept or pass.');
+  return link
+    ? `${me} has a bet for you on Shake On It. See it, then shake on it or pass: ${link}`
+    : `${me} has a bet for you on Shake On It. Get the app and sign up with this number to see it.`;
 }
 
 /** Text it straight to their number when we can; otherwise hand it to the share sheet (iMessage, WhatsApp, DMs…). */
