@@ -3,7 +3,7 @@ import { AppState, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { api } from '@/lib/api';
-import { ago, type View as BetView } from '@/lib/bets';
+import { ago, flipLine, type View as BetView } from '@/lib/bets';
 import { inviteText, sendInvite } from '@/lib/invite';
 import { field, font, useTheme } from '@/lib/theme';
 import type { BetDetail, BetEvent, Outcome } from '@/lib/types';
@@ -143,6 +143,8 @@ export default function BetPage() {
             them={{ name: them, seed: v.theirPhone, call: v.theirCall, image: imageFor(v.theirPhone, v.theirId) }}
             stakes={v.myStake}
             theirStakes={v.even ? null : v.theirStake}
+            // Odds are stored from the maker's side; the taker sees the other side of the same line.
+            line={v.iMade ? bet.odds_line : flipLine(bet.odds_line)}
             settleBy={bet.settle_by}
             settleLabel={bet.settle_label}
             pending={bet.status === 'offered' ? (v.iMade ? 'them' : 'me') : null}
@@ -161,6 +163,7 @@ export default function BetPage() {
             them={{ name: c.taker?.name ?? 'Someone', seed: c.taker?.id ?? 'x', call: c.taker_call, image: c.taker?.avatar_url }}
             stakes={c.stakes}
             theirStakes={c.taker_stakes}
+            line={c.odds_line}
             settleBy={c.settle_by}
             settleLabel={c.settle_label}
             settledAt={c.settled_at}

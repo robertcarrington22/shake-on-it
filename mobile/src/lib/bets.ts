@@ -59,6 +59,9 @@ export function today() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** The same odds from the other side of the bet: +250 for the maker is -250 for the taker. */
+export const flipLine = (l?: string | null) => (!l ? null : l[0] === '+' ? `-${l.slice(1)}` : `+${l.slice(1)}`);
+
 export const isPhoneKey = (k: string) => /^\d{8,15}$/.test(k);
 
 export function view(bet: Bet, myId: string, theirName: string, theirKey: string): View {

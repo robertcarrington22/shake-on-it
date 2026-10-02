@@ -150,12 +150,18 @@ const liveApi: Api = {
           p_taker_call: b.takerCall, p_stakes: b.stakes, p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_visibility: b.visibility,
           p_taker_stakes: b.takerStakes,
         });
+    let made = bet;
     // Rough timing ("this fall", "after the Super Bowl") rides along as a label.
     if (b.settleLabel) {
       await rpc<void>('set_settle_label', { p_bet: bet.id, p_label: b.settleLabel });
-      return { ...bet, settle_label: b.settleLabel };
+      made = { ...made, settle_label: b.settleLabel };
     }
-    return bet;
+    // Odds only exist when the maker built them with Create odds.
+    if (b.oddsLine) {
+      await rpc<void>('set_odds_line', { p_bet: bet.id, p_line: b.oddsLine });
+      made = { ...made, odds_line: b.oddsLine };
+    }
+    return made;
   },
   respond: (id, accept) => rpc<Bet>('respond_bet', { p_bet: id, p_accept: accept }),
   withdraw: (id) => rpc<Bet>('withdraw_bet', { p_bet: id }),

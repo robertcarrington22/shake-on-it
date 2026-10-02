@@ -78,7 +78,7 @@ const canView = (b: Bet) => isParty(b) || (b.visibility === 'public' && ACCEPTED
 function card(b: Bet): Card {
   return {
     id: b.id, terms: b.terms, maker_call: b.maker_call, taker_call: b.taker_call, stakes: b.stakes, taker_stakes: b.taker_stakes,
-    status: b.status, outcome: b.outcome, visibility: b.visibility, settle_by: b.settle_by, settle_label: b.settle_label, accepted_at: b.accepted_at,
+    status: b.status, outcome: b.outcome, visibility: b.visibility, settle_by: b.settle_by, settle_label: b.settle_label, odds_line: b.odds_line ?? null, accepted_at: b.accepted_at,
     settled_at: b.settled_at, created_at: b.created_at, updated_at: b.updated_at,
     maker: lite(b.maker_id)!, taker: lite(b.taker_id),
     watchers: watchers[b.id]?.size ?? 0, comments: comments[b.id]?.length ?? 0, i_watch: !!watchers[b.id]?.has('me'),
@@ -312,7 +312,7 @@ export const demoApi: Api = {
     const b = base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: friend?.phone ?? n.takerPhone, taker_id: friend?.id ?? null,
       taker_name: n.takerName, terms: n.terms, maker_call: n.makerCall, taker_call: n.takerCall, stakes: n.stakes,
       taker_stakes: n.takerStakes && n.takerStakes !== n.stakes ? n.takerStakes : null,
-      stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel, visibility: n.visibility,
+      stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel, odds_line: n.oddsLine ?? null, visibility: n.visibility,
       taker_phone_entered: !n.takerId || !!n.takerPhone });
     bets.push(b);
     log(b.id, 'me', 'offered');

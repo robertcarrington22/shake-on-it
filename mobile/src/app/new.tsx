@@ -153,6 +153,7 @@ export default function NewBet() {
         takerPhone: who.phone, takerId: who.profileId, takerName: who.name, terms: terms.trim(), makerCall: mine.trim(), takerCall: theirs.trim(),
         stakes: mineStake, takerStakes: odds ? theirStake : null,
         stakesKind: money ? 'cash' : odds ? 'other' : kind, settleBy: when.date, settleLabel: when.rough ?? null, visibility,
+        oddsLine: money && odds && maker && odd !== 100 ? oddsLabel(odd) : null,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setMade(b);

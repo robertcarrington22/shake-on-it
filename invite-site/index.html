@@ -214,7 +214,7 @@ async function load() {
       const l = document.createElement('span'); l.className = 'mono'; l.textContent = label;
       const v = document.createElement('span'); v.className = 'big'; v.textContent = value; d.append(l, v); return d; };
     if (bet.even) box.append(cell('loser owes', bet.win));
-    else { const o = document.createElement('div'); o.className = 'odds'; o.append(cell('you risk', bet.risk), cell('to win', bet.win)); box.append(o); }
+    else { const o = document.createElement('div'); o.className = 'odds'; o.append(cell('you risk', bet.risk), cell('to win', bet.win)); if (bet.odds) o.append(cell('odds', bet.odds)); box.append(o); }
     $('name').value = bet.taker_first || '';
     $('passWho').textContent = mk;
     document.title = mk + ' bet you · Shake On It';

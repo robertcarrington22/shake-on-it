@@ -29,6 +29,7 @@ export type Bet = {
   stakes_kind: StakesKind;
   settle_by: string | null; // YYYY-MM-DD; drives reminders, may be null
   settle_label: string | null; // how people said it: "this fall", "after the Super Bowl"
+  odds_line?: string | null; // odds the maker set with Create odds, maker's side ("+250"); null = none set
   status: BetStatus;
   outcome: Outcome | null;
   visibility: Visibility;
@@ -67,6 +68,7 @@ export type NewBet = {
   settleBy: string | null;
   settleLabel: string | null;
   visibility: Visibility;
+  oddsLine?: string | null; // set only when the maker used Create odds
 };
 
 /** Someone in your address book. */
@@ -94,6 +96,7 @@ export type Card = {
   visibility: Visibility;
   settle_by: string | null;
   settle_label: string | null;
+  odds_line?: string | null;
   accepted_at: string | null;
   settled_at: string | null;
   created_at: string;
