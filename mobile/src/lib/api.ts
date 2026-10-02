@@ -45,6 +45,14 @@ export interface Api {
   setWatch(betId: string, on: boolean): Promise<void>;
   addComment(betId: string, body: string): Promise<void>;
 
+  /** Safety: report a comment/person/bet (hides a reported comment for you), block/unblock someone. */
+  report(kind: 'comment' | 'user' | 'bet', target: string, reason?: string): Promise<void>;
+  block(userId: string): Promise<void>;
+  unblock(userId: string): Promise<void>;
+  myBlocks(): Promise<PersonLite[]>;
+  /** Permanently deletes your account: profile, photo, follows, comments, and the bets you made. */
+  deleteAccount(): Promise<void>;
+
   registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>;
   unregisterPushToken(token: string): Promise<void>;
 }
@@ -182,6 +190,20 @@ const liveApi: Api = {
   followMany: (ids) => rpc<number>('follow_many', { p_users: ids }),
   setWatch: (id, on) => rpc<void>('set_watch', { p_bet: id, p_on: on }),
   addComment: (id, body) => rpc<void>('add_comment', { p_bet: id, p_body: body }),
+
+  report: (kind, target, reason) => rpc<void>('report', { p_kind: kind, p_target: target, p_reason: reason ?? null }),
+  block: (id) => rpc<void>('block_user', { p_user: id }),
+  unblock: (id) => rpc<void>('unblock_user', { p_user: id }),
+  myBlocks: () => rpc<PersonLite[]>('my_blocks'),
+  async deleteAccount() {
+    const { data: u } = await supabase.auth.getUser();
+    if (!u.user) throw new Error('Sign in first');
+    // Photos live in avatars/<user id>/; clear them first (the database can't reach storage files).
+    const { data: files } = await supabase.storage.from('avatars').list(u.user.id);
+    if (files?.length) await supabase.storage.from('avatars').remove(files.map((f) => `${u.user!.id}/${f.name}`));
+    await rpc<void>('delete_my_account');
+    await supabase.auth.signOut().catch(() => {});
+  },
 
   registerPushToken: (token, platform) => rpc<void>('register_push_token', { p_token: token, p_platform: platform }),
   unregisterPushToken: (token) => rpc<void>('unregister_push_token', { p_token: token }),

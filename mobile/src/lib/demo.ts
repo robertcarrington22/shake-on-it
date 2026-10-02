@@ -52,6 +52,9 @@ let me: Profile | null = null;
 let bets: Bet[] = [];
 let events: BetEvent[] = [];
 let comments: Record<string, Comment[]> = {};
+// Safety: people you blocked, and comment ids you reported (hidden for you).
+const blocked = new Set<string>();
+const hidden = new Set<number>();
 let watchers: Record<string, Set<string>> = {};
 let follows = new Set<string>(); // "follower>followee"
 let eventId = 1;
@@ -398,11 +401,15 @@ export const demoApi: Api = {
   async betView(id): Promise<BetDetail | null> {
     const b = bets.find((x) => x.id === id);
     if (!b || !canView(b)) return null;
-    return { ...card(b), thread: [...(comments[id] ?? [])], watcher_people: [...(watchers[id] ?? [])].map((w) => lite(w)!).filter(Boolean) };
+    const thread = (comments[id] ?? []).filter((c) => !blocked.has(c.author.id) && !hidden.has(c.id));
+    return { ...card(b), thread, watcher_people: [...(watchers[id] ?? [])].map((w) => lite(w)!).filter(Boolean) };
   },
   async userProfile(id): Promise<UserProfile | null> {
     const p = lite(id);
     if (!p) return null;
+    if (blocked.has(id)) {
+      return { person: p, i_blocked: true, followers: 0, following: 0, i_follow: false, follows_me: false, wins: 0, losses: 0, bets: [] };
+    }
     const involved = bets.filter((b) => b.maker_id === id || b.taker_id === id);
     const won = (b: Bet) => (b.outcome === 'maker') === (b.maker_id === id);
     const decided = involved.filter((b) => ['owed', 'paying', 'paid'].includes(b.status));
@@ -420,7 +427,7 @@ export const demoApi: Api = {
   async searchPeople(q) {
     const s = q.trim().toLowerCase();
     if (s.length < 2) return [];
-    return EVERYONE.filter((p) => p.name.toLowerCase().includes(s)).map((p) => ({ ...lite(p.id)!, i_follow: follows.has(`me>${p.id}`) }));
+    return EVERYONE.filter((p) => p.name.toLowerCase().includes(s) && !blocked.has(p.id)).map((p) => ({ ...lite(p.id)!, i_follow: follows.has(`me>${p.id}`) }));
   },
   async myReferrals() {
     return 2;
@@ -495,6 +502,30 @@ export const demoApi: Api = {
       emit();
       localPush(`${first(f)} on “${b.terms}”`, 'Replied to your trash talk', id);
     }, 3500);
+  },
+
+  async report(kind, target) {
+    if (kind === 'comment') hidden.add(Number(target));
+    emit();
+  },
+  async block(id) {
+    blocked.add(id);
+    follows.delete(`me>${id}`);
+    follows.delete(`${id}>me`);
+    bets.forEach((b) => { if (b.status === 'offered' && b.maker_id === id && b.taker_id === 'me') b.status = 'declined'; });
+    emit();
+  },
+  async unblock(id) {
+    blocked.delete(id);
+    emit();
+  },
+  async myBlocks() {
+    return [...blocked].map((id) => lite(id)!).filter(Boolean);
+  },
+  async deleteAccount() {
+    blocked.clear();
+    hidden.clear();
+    await this.signOut();
   },
 
   async registerPushToken() {},

@@ -5,6 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { api } from '@/lib/api';
 import { ago, flipLine, type View as BetView } from '@/lib/bets';
 import { inviteText, sendInvite } from '@/lib/invite';
+import { commentMenu, reportBet } from '@/lib/safety';
 import { field, font, useTheme } from '@/lib/theme';
 import type { BetDetail, BetEvent, Outcome } from '@/lib/types';
 import { cashAmount, openVenmo } from '@/lib/venmo';
@@ -194,15 +195,25 @@ export default function BetPage() {
 
             <T v="mono" c={sub}>trash talk</T>
             {c.thread.length === 0 ? <T v="small" c={sub}>Quiet so far.</T> : null}
-            {c.thread.map((m) => (
-              <Press key={m.id} haptic={false} scaleTo={1} onPress={() => m.author.id !== session.userId && router.push({ pathname: '/user/[id]', params: { id: m.author.id } })} style={st.msg}>
-                <Avatar name={m.author.name} seed={m.author.id} image={m.author.avatar_url} size={30} onColor={onColor && !m.author.avatar_url} />
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <T v="bodyStrong" c={fg}>{m.author.id === session.userId ? 'You' : m.author.name.split(' ')[0]}  <T v="mono" c={sub}>{ago(m.created_at)}</T></T>
-                  <T v="body" c={fg}>{m.body}</T>
-                </View>
-              </Press>
-            ))}
+            {c.thread.map((m) => {
+              const mine = m.author.id === session.userId;
+              return (
+                <Press key={m.id} haptic={false} scaleTo={1} onPress={() => !mine && router.push({ pathname: '/user/[id]', params: { id: m.author.id } })}
+                  onLongPress={mine ? undefined : () => commentMenu(m, loadSocial)} style={st.msg}>
+                  <Avatar name={m.author.name} seed={m.author.id} image={m.author.avatar_url} size={30} onColor={onColor && !m.author.avatar_url} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T v="bodyStrong" c={fg}>{mine ? 'You' : m.author.name.split(' ')[0]}  <T v="mono" c={sub}>{ago(m.created_at)}</T></T>
+                    <T v="body" c={fg}>{m.body}</T>
+                  </View>
+                  {/* Report or block: always one tap away on other people's comments. */}
+                  {!mine ? (
+                    <Press onPress={() => commentMenu(m, loadSocial)} haptic={false} style={st.more} accessibilityLabel={`Report or block ${m.author.name}`}>
+                      <T v="bodyStrong" c={sub}>···</T>
+                    </Press>
+                  ) : null}
+                </Press>
+              );
+            })}
             <View style={[st.compose, { borderColor: onColor ? 'rgba(255,255,255,0.4)' : t.line }]}>
               <TextInput
                 value={draft}
@@ -240,6 +251,11 @@ export default function BetPage() {
             <T v="small" c={sub} style={{ textDecorationLine: 'underline' }}>
               {bet.visibility === 'public' ? 'Make this bet private' : 'Make this bet public'}
             </T>
+          </Press>
+        ) : null}
+        {!party && c ? (
+          <Press haptic onPress={() => reportBet(c.id)} style={{ marginTop: 26 }} accessibilityLabel="Report this bet">
+            <T v="small" c={sub} style={{ textDecorationLine: 'underline' }}>Report this bet</T>
           </Press>
         ) : null}
       </Screen>
@@ -409,6 +425,7 @@ function eventText(e: BetEvent, me: string, first: string, v: BetView): string {
 const st = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   watchers: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  more: { paddingHorizontal: 6, paddingVertical: 2 },
   msg: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   // An underline, like every other field: typed text starts on the same left edge as the labels above it.
   compose: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 2, marginTop: 2 },

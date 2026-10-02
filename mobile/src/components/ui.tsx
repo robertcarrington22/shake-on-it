@@ -47,8 +47,8 @@ export function T({ v = 'body', c, style, children, lines, center }: {
 }
 
 /* ---------- Pressable with a physical press ---------- */
-export function Press({ onPress, children, style, disabled, haptic = true, scaleTo = 0.97, accessibilityLabel, flex }: {
-  onPress?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; disabled?: boolean; haptic?: boolean; scaleTo?: number; accessibilityLabel?: string; flex?: number;
+export function Press({ onPress, onLongPress, children, style, disabled, haptic = true, scaleTo = 0.97, accessibilityLabel, flex }: {
+  onPress?: () => void; onLongPress?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; disabled?: boolean; haptic?: boolean; scaleTo?: number; accessibilityLabel?: string; flex?: number;
 }) {
   const [s] = useState(() => new Animated.Value(1));
   const to = (v: number) => Animated.spring(s, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
@@ -67,6 +67,7 @@ export function Press({ onPress, children, style, disabled, haptic = true, scale
         if (haptic) Haptics.selectionAsync().catch(() => {});
         onPress?.();
       }}
+      onLongPress={onLongPress ? () => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}); onLongPress(); } : undefined}
     >
       <Animated.View style={[inner, { transform: [{ scale: s }] }, disabled && { opacity: 0.35 }]}>{children}</Animated.View>
     </Pressable>

@@ -117,6 +117,8 @@ export type UserProfile = {
   following: number;
   i_follow: boolean;
   follows_me: boolean;
+  /** You blocked them: the profile only shows enough to unblock. */
+  i_blocked?: boolean;
   wins: number;
   losses: number;
   bets: Card[];

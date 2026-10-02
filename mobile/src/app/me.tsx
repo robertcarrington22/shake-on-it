@@ -3,6 +3,7 @@ import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/lib/api';
 import { ago } from '@/lib/bets';
+import { legalLink } from '@/lib/invite';
 import { pretty } from '@/lib/phone';
 import { disablePushForThisDevice, enablePush, pushStatus, type PushStatus } from '@/lib/push';
 import { font, useTheme, useThemeMode } from '@/lib/theme';
@@ -133,10 +134,16 @@ export default function Me() {
           action={mode === 'dark' ? 'Use light' : 'Use dark'}
           onAction={() => setMode(mode === 'dark' ? 'light' : 'dark')}
         />
+        <Setting title="Blocked people" detail="They can’t bet you, follow you, or see your trash talk" action="Manage" onAction={() => router.push('/blocked')} />
+        <Setting title="Privacy policy" detail="What we keep and why" action="Read" onAction={() => Linking.openURL(legalLink('privacy'))} />
+        <Setting title="Terms" detail="The rules of the app" action="Read" onAction={() => Linking.openURL(legalLink('terms'))} />
       </View>
 
       <View style={{ marginTop: 28, gap: 8 }}>
         <Btn label="Sign out" kind="ghost" onPress={async () => { await disablePushForThisDevice(); await signOut(); router.replace('/welcome'); }} />
+        <Press onPress={() => router.push('/delete-account')} style={{ alignSelf: 'center', paddingVertical: 8 }} accessibilityLabel="Delete account">
+          <T v="small" c={t.bad} style={{ fontFamily: font.bold }}>Delete account</T>
+        </Press>
         {api.demo ? <T v="mono" c={t.ink3} center>demo mode: sample data, nothing is saved</T> : null}
       </View>
     </Screen>

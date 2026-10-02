@@ -11,6 +11,11 @@ export function appLink(): string | null {
   return BASE || null;
 }
 
+/** Privacy policy and terms live on the invite site too (Apple needs both linked from the app). */
+export function legalLink(page: 'privacy' | 'terms'): string {
+  return `${BASE || 'https://shake-on-it.shake-on-it.workers.dev'}/${page}/`;
+}
+
 export function inviteLink(code: string): string | null {
   return BASE ? `${BASE}/?b=${encodeURIComponent(code)}` : null;
 }

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { api } from '@/lib/api';
+import { legalLink } from '@/lib/invite';
 import { toKey, typeAhead } from '@/lib/phone';
 import { font, useTheme } from '@/lib/theme';
 import { useKeyboardShown } from '@/lib/keyboard';
@@ -73,6 +74,11 @@ export default function Welcome() {
           Your number is your account. It’s how friends find you, and how bets find you before you join.
           {api.demo ? ' Demo: any number works, the code is 123456.' : ''}
         </T>
+        <T v="small" c="rgba(255,255,255,0.8)">
+          By continuing you confirm you’re 18 or older and agree to the{' '}
+          <Text style={st.link} onPress={() => Linking.openURL(legalLink('terms'))}>Terms</Text> and{' '}
+          <Text style={st.link} onPress={() => Linking.openURL(legalLink('privacy'))}>Privacy Policy</Text>.
+        </T>
       </View>
     </Screen>
   );
@@ -80,6 +86,7 @@ export default function Welcome() {
 
 const st = StyleSheet.create({
   mark: { fontFamily: font.black, fontSize: 84, lineHeight: 76, letterSpacing: -5, color: '#FFFFFF' },
+  link: { color: '#FFFFFF', fontFamily: font.bold, textDecorationLine: 'underline' },
   markSmall: { fontSize: 56, lineHeight: 52, letterSpacing: -3 },
   tag: { fontFamily: font.heavy, fontSize: 24, lineHeight: 28, letterSpacing: -0.8, color: '#FFFFFF' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 2.5, borderBottomColor: '#FFFFFF', paddingBottom: 6 },

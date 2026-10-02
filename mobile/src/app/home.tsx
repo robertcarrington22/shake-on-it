@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import { BoardIcon, FriendsIcon, HomeIcon, Plus, Search } from '@/components/ico
 import { Avatar, Btn, Press, T } from '@/components/ui';
 
 type Tab = 'yours' | 'friends' | 'board';
+const TABS: Tab[] = ['yours', 'friends', 'board'];
 const TAB_LABEL: Record<Tab, string> = { yours: 'Home', friends: 'Friends', board: 'Board' };
 const TAB_ICON = { yours: HomeIcon, friends: FriendsIcon, board: BoardIcon } as const;
 
@@ -29,6 +30,17 @@ export default function Home() {
   const [pulling, setPulling] = useState(false);
   const [feed, setFeed] = useState<Card[] | null>(null);
   const [push, setPush] = useState<PushStatus>('unsupported');
+  // Swipe between Home, Friends and Board: one horizontal pager, a vertical page per tab.
+  const { width } = useWindowDimensions();
+  const pager = useRef<ScrollView>(null);
+  const land = (x: number) => {
+    const k = TABS[Math.round(x / width)];
+    if (k) setTab((cur) => (cur === k ? cur : k));
+  };
+  const go = (k: Tab) => {
+    setTab(k);
+    pager.current?.scrollTo({ x: TABS.indexOf(k) * width, animated: true });
+  };
 
   const loadFeed = useCallback(async () => {
     setFeed(await api.feed().catch(() => []));
@@ -82,9 +94,9 @@ export default function Home() {
       <StatusBar style={t.statusBar} />
       <View style={[st.bar, { paddingTop: ins.top + 10 }]}>
         <View style={st.tabs}>
-          {(['yours', 'friends', 'board'] as Tab[]).map((k) => (
+          {TABS.map((k) => (
             // The open tab is a filled icon plus its name; the others are just their outline icon.
-            <Press key={k} onPress={() => setTab(k)} haptic={tab !== k} scaleTo={0.96} accessibilityLabel={TAB_LABEL[k]}
+            <Press key={k} onPress={() => go(k)} haptic={tab !== k} scaleTo={0.96} accessibilityLabel={TAB_LABEL[k]}
               style={st.tabBtn}>
               {(() => { const Icon = TAB_ICON[k]; return <Icon color={t.ink} on={tab === k} />; })()}
               {tab === k ? <Text style={[st.tab, { color: t.ink }]}>{TAB_LABEL[k]}</Text> : null}
@@ -99,47 +111,68 @@ export default function Home() {
       </View>
 
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: ins.bottom + 120, gap: 30 }}
-        refreshControl={<RefreshControl refreshing={pulling} tintColor={t.brand} onRefresh={onRefresh} />}
-        showsVerticalScrollIndicator={false}
+        ref={pager}
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        // Keep the pager in step when the screen size changes (rotation, split view).
+        onLayout={() => pager.current?.scrollTo({ x: TABS.indexOf(tab) * width, animated: false })}
+        onMomentumScrollEnd={(e) => land(e.nativeEvent.contentOffset.x)}
+        // The web build never fires momentum events, so also settle the tab whenever the pager rests on a page.
+        onScroll={(e) => {
+          const i = e.nativeEvent.contentOffset.x / width;
+          if (Math.abs(i - Math.round(i)) < 0.01) land(e.nativeEvent.contentOffset.x);
+        }}
+        scrollEventThrottle={16}
       >
-        {push === 'ask' ? (
-          <Press onPress={async () => setPush(await enablePush(true))} scaleTo={0.99} style={[st.nudge, { borderColor: t.line }]}>
-            <T v="bodyStrong" style={{ flex: 1 }}>Get pinged when someone bets you</T>
-            <T v="bodyStrong" c={t.brand}>Turn on</T>
-          </Press>
-        ) : null}
-
-        {tab === 'yours' ? (
-          empty ? <Empty /> : (
-            <>
-              <TheTab owed={g.owedToMe} owe={g.iOwe} w={g.w} l={g.l} live={g.live.length} risk={g.risk} toWin={g.toWin} nameFor={nameFor} />
-              <Section title="Your move" accent={t.brand} items={g.yourMove} />
-              <Section title="Collect" items={g.collect} />
-              <Section title="Live" items={g.live} />
-              <Section title="Waiting on them" items={g.waiting} />
-              <Section title="Done" items={g.done} />
-            </>
-          )
-        ) : tab === 'board' ? (
-          <Leaderboard />
-        ) : feed === null ? (
-          <T v="mono" c={t.ink3}>loading…</T>
-        ) : feed.length === 0 ? (
-          <View style={{ gap: 14, paddingTop: 20 }}>
-            <T v="display">Nothing to watch yet.</T>
-            <T v="body" c={t.ink2}>Follow friends to see their public bets here. Watch the big ones and you’ll hear the second they’re settled.</T>
-            <Btn label="Find friends" kind="ink" onPress={() => router.push('/friends')} style={{ alignSelf: 'flex-start' }} />
-          </View>
-        ) : (
-          <View style={{ gap: 6 }}>
-            <Press onPress={() => router.push('/friends')} scaleTo={0.99} style={[st.find, { borderColor: t.line }]} accessibilityLabel="Find friends">
-              <Search color={t.ink2} />
-              <T v="bodyStrong" c={t.ink2} style={{ flex: 1 }}>Find friends</T>
-            </Press>
-            <View>{feed.map((c, i) => <FeedRow key={c.id} c={c} first={i === 0} />)}</View>
-          </View>
-        )}
+        {TABS.map((k) => (
+          <ScrollView
+            key={k}
+            style={{ width }}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: ins.bottom + 120, gap: 30 }}
+            refreshControl={<RefreshControl refreshing={pulling} tintColor={t.brand} onRefresh={onRefresh} />}
+            showsVerticalScrollIndicator={false}
+          >
+            {k === 'yours' ? (
+              <>
+              {push === 'ask' ? (
+                <Press onPress={async () => setPush(await enablePush(true))} scaleTo={0.99} style={[st.nudge, { borderColor: t.line }]}>
+                  <T v="bodyStrong" style={{ flex: 1 }}>Get pinged when someone bets you</T>
+                  <T v="bodyStrong" c={t.brand}>Turn on</T>
+                </Press>
+              ) : null}
+                {empty ? <Empty /> : (
+                  <>
+                    <TheTab owed={g.owedToMe} owe={g.iOwe} w={g.w} l={g.l} live={g.live.length} risk={g.risk} toWin={g.toWin} nameFor={nameFor} />
+                    <Section title="Your move" accent={t.brand} items={g.yourMove} />
+                    <Section title="Collect" items={g.collect} />
+                    <Section title="Live" items={g.live} />
+                    <Section title="Waiting on them" items={g.waiting} />
+                    <Section title="Done" items={g.done} />
+                  </>
+                )}
+              </>
+            ) : k === 'board' ? (
+              <Leaderboard />
+            ) : feed === null ? (
+              <T v="mono" c={t.ink3}>loading…</T>
+            ) : feed.length === 0 ? (
+              <View style={{ gap: 14, paddingTop: 20 }}>
+                <T v="display">Nothing to watch yet.</T>
+                <T v="body" c={t.ink2}>Follow friends to see their public bets here. Watch the big ones and you’ll hear the second they’re settled.</T>
+                <Btn label="Find friends" kind="ink" onPress={() => router.push('/friends')} style={{ alignSelf: 'flex-start' }} />
+              </View>
+            ) : (
+              <View style={{ gap: 6 }}>
+                <Press onPress={() => router.push('/friends')} scaleTo={0.99} style={[st.find, { borderColor: t.line }]} accessibilityLabel="Find friends">
+                  <Search color={t.ink2} />
+                  <T v="bodyStrong" c={t.ink2} style={{ flex: 1 }}>Find friends</T>
+                </Press>
+                <View>{feed.map((c, i) => <FeedRow key={c.id} c={c} first={i === 0} />)}</View>
+              </View>
+            )}
+          </ScrollView>
+        ))}
       </ScrollView>
 
       <View style={[st.fabWrap, { bottom: ins.bottom + 14 }]} pointerEvents="box-none">

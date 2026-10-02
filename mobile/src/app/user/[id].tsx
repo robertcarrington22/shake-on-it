@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/api';
+import { personMenu } from '@/lib/safety';
 import { useTheme } from '@/lib/theme';
 import type { UserProfile } from '@/lib/types';
 import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
 import { FeedRow } from '@/components/FeedRow';
 import { NavButton, Screen } from '@/components/Screen';
-import { Avatar, Btn, T } from '@/components/ui';
+import { Avatar, Btn, Press, T } from '@/components/ui';
 
 /** Someone else on Shake On It: face, record, public bets, and the two things you'd do here: follow, or bet them. */
 export default function UserPage() {
@@ -41,6 +42,27 @@ export default function UserPage() {
   const firstName = name.split(' ')[0];
   const iFollow = following.has(id);
   const total = p.wins + p.losses;
+  const top = (
+    <View style={st.top}>
+      <NavButton />
+      <Press onPress={() => personMenu({ id, name }, load)} style={[st.more, { backgroundColor: t.surface }]} accessibilityLabel={`Report or block ${name}`}>
+        <T v="bodyStrong">···</T>
+      </Press>
+    </View>
+  );
+
+  if (p.i_blocked) {
+    return (
+      <Screen footer={<Btn label={`Unblock ${firstName}`} kind="outline" onPress={async () => { await api.unblock(id); load(); }} />}>
+        <NavButton />
+        <View style={{ marginTop: 24, gap: 14 }}>
+          <Avatar name={name} seed={id} image={p.person.avatar_url} size={96} />
+          <T v="hero">{name}</T>
+          <T v="body" c={t.ink2}>You blocked {firstName}. You can’t bet each other or see each other’s trash talk.</T>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen
@@ -53,7 +75,7 @@ export default function UserPage() {
         </View>
       }
     >
-      <NavButton />
+      {top}
       <View style={{ marginTop: 24, gap: 14 }}>
         <Avatar name={name} seed={id} image={p.person.avatar_url} size={96} />
         <View style={{ gap: 4 }}>
@@ -91,4 +113,6 @@ function Stat({ n, label }: { n: string; label: string }) {
 
 const st = StyleSheet.create({
   stats: { flexDirection: 'row', gap: 28, marginTop: 4 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  more: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });
