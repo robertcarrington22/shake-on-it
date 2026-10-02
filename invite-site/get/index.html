@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Get Shake On It</title>
+<meta name="description" content="Friendly bets, on the record.">
+<meta property="og:title" content="Try Shake On It">
+<meta property="og:description" content="Friendly bets, on the record. Two taps to get the beta on your iPhone.">
+<meta name="theme-color" content="#FF4F17">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Schibsted+Grotesk:wght@500;700;800;900&display=swap">
+<style>
+:root {
+  --brand: #FF4F17; --ink: #0E0D0B; --white: #FFFFFF; --soft: rgba(255,255,255,.8); --rule: rgba(255,255,255,.35);
+  --display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--brand); color: var(--white); font: 500 17px/1.4 var(--display); -webkit-font-smoothing: antialiased; }
+main { max-width: 460px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 28px; }
+.mono { font: 500 13px/1.4 var(--mono); color: var(--soft); }
+h1 { margin: 0; font: 900 clamp(48px, 14vw, 72px)/.92 var(--display); letter-spacing: -.055em; }
+.tag { margin: 0; font: 800 22px/1.2 var(--display); letter-spacing: -.02em; }
+.steps { display: flex; flex-direction: column; gap: 22px; }
+.step { display: flex; flex-direction: column; gap: 10px; }
+.step h2 { margin: 0; font: 900 26px/1.05 var(--display); letter-spacing: -.035em; }
+.step p { margin: 0; color: var(--soft); }
+.btn { display: flex; align-items: center; justify-content: center; min-height: 58px; border-radius: 18px; text-decoration: none;
+  font: 800 18px var(--display); letter-spacing: -.02em; }
+.paper { background: var(--white); color: var(--brand); }
+.ink { background: var(--ink); color: var(--white); }
+.rule { height: 2px; background: var(--rule); border: 0; margin: 0; }
+.qr { display: none; gap: 14px; align-items: center; }
+.qr img { width: 132px; height: 132px; background: #fff; border-radius: 14px; padding: 8px; flex: none; }
+@media (hover: hover) and (pointer: fine) { .qr { display: flex; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="mono">shake on it · iphone beta</div>
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <h1>Shake<br>on it.</h1>
+    <p class="tag">Friendly bets, on the record.</p>
+  </div>
+
+  <div class="steps">
+    <div class="step">
+      <span class="mono">step 1</span>
+      <h2>Get Expo Go</h2>
+      <p>The beta runs inside Expo Go, a free app, until we hit the App Store.</p>
+      <a class="btn paper" href="https://apps.apple.com/app/expo-go/id982107779">Install Expo Go</a>
+    </div>
+    <hr class="rule">
+    <div class="step">
+      <span class="mono">step 2</span>
+      <h2>Open Shake On It</h2>
+      <p>Tap below once Expo Go is installed. Sign in with your number and you’re in.</p>
+      <a class="btn ink" href="exp://u.expo.dev/96fcb593-c3cf-41df-90c5-329d2b866859/branch/01a0fa3d-49c0-7980-9d87-00bc7f7664de">Open Shake On It</a>
+    </div>
+  </div>
+
+  <div class="qr">
+    <img src="qr.svg" alt="QR code that opens Shake On It in Expo Go">
+    <p class="mono">On a computer? Scan this with your iPhone camera after installing Expo Go.</p>
+  </div>
+</main>
+</body>
+</html>

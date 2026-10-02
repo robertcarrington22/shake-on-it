@@ -6,7 +6,7 @@ import { font, radius, useTheme } from '@/lib/theme';
 import type { BoardWindow, LeaderRow } from '@/lib/types';
 import { Avatar, Btn, Press, T } from './ui';
 
-type Board = 'record' | 'cash' | 'pays' | 'action';
+type Board = 'record' | 'cash' | 'pays';
 
 const money = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`;
 const net = (r: LeaderRow) => r.cash_won - r.cash_lost;
@@ -15,6 +15,7 @@ const pct = (r: LeaderRow) => (r.wins + r.losses ? Math.round((100 * r.wins) / (
 /**
  * Each board only shows people doing well on it. Nobody appears in the red or at the bottom of a
  * losing list: the board should make people want to bet more, never feel bad for betting.
+ * No volume board either: nobody gets ranked for how many bets they make.
  */
 const BOARDS: Record<Board, {
   label: string;
@@ -47,14 +48,6 @@ const BOARDS: Record<Board, {
     value: (r) => (r.avg_days !== null && r.avg_days < 0.5 ? 'Same day' : `${r.avg_days}d`),
     sub: (r) => `${r.paid} paid · avg time to pay`,
     offBoard: (r) => (r.debts === 0 ? 'Never owed anyone. Keep it that way.' : 'Pay off a bet to get on the board.'),
-  },
-  action: {
-    label: 'Action',
-    eligible: (r) => r.made + r.accepted > 0,
-    sort: (a, b) => b.made + b.accepted - (a.made + a.accepted) || b.made - a.made,
-    value: (r) => String(r.made + r.accepted),
-    sub: (r) => `${r.made} made · ${r.accepted} accepted`,
-    offBoard: () => 'Make a bet to get on the board.',
   },
 };
 
