@@ -54,7 +54,7 @@ export type Bet = {
 };
 
 /** `phone` is only ever present on your own profile. */
-export type Profile = { id: string; phone?: string; name: string; avatar_url?: string | null; venmo?: string | null };
+export type Profile = { id: string; phone?: string; name: string; avatar_url?: string | null; venmo?: string | null; is_admin?: boolean };
 
 export type BetEvent = {
   id: number;
@@ -164,6 +164,14 @@ export type Season = {
   past: { season_no: number; started_at: string; ended_at: string; champion: PersonLite | null; wins: number; cash_won: number }[];
 };
 export type Crown = { group_name: string; season_no: number; ended_at: string };
+/** Someone invited you to a group: join or pass. */
+export type GroupInviteIn = { group_id: string; name: string; invited_by: PersonLite | null; members: number };
+/** An open report in the moderation inbox (admins only). */
+export type ModReport = {
+  id: number; kind: 'comment' | 'message' | 'bet' | 'user'; target: string; reason: string | null; created_at: string;
+  snapshot: { body?: string; terms?: string; name?: string } | null;
+  reporter: PersonLite | null; subject: PersonLite | null; still_there: boolean;
+};
 /** Someone being added to a group: an app user by id, or a contact by number (they join when they sign up). */
 export type GroupInvite = { id?: string; phone?: string; name: string };
 /** An open bet thrown out to a group. */

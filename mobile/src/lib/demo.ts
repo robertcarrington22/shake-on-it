@@ -2,7 +2,7 @@
 // A small social world: friends on the app bet each other in public, talk trash, and answer your bets
 // a few seconds later (with local notifications) so every flow can be felt in Expo Go.
 import type { Api, Session } from './api';
-import type { Balance, Season, SeasonLength, Bet as PublicBet, BetDetail, BetEvent, Card, Comment, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDebt, PoolDetail, PoolKind, PoolStatus, Profile, StakesKind, UserProfile } from './types';
+import type { Balance, GroupInviteIn, ModReport, Season, SeasonLength, Bet as PublicBet, BetDetail, BetEvent, Card, Comment, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDebt, PoolDetail, PoolKind, PoolStatus, Profile, StakesKind, UserProfile } from './types';
 import { cashAmount } from './venmo';
 import { localPush } from './localPush';
 import { owedOf } from './bets';
@@ -63,6 +63,10 @@ const newGroupBits = () => ({ season_no: 1, season_length: 'month' as SeasonLeng
 let chats: Record<string, { id: number; author: string; body: string; created_at: string }[]> = {};
 let messageId = 1;
 const hiddenMessages = new Set<number>();
+// Group invites waiting on your yes/no, and reports for the moderation inbox (the demo user is an admin).
+let pendingInvites: { group_id: string; invited_by: string }[] = [];
+let reports: ModReport[] = [];
+let reportId = 1;
 let groups: Group[] = [];
 const groupOf = (id: string | null | undefined) => groups.find((g) => g.id === id);
 const inGroup = (id: string | null | undefined, who = 'me') => !!groupOf(id)?.members.has(who);
@@ -289,7 +293,11 @@ function seed() {
       { id: messageId++, author: clyde.id, body: 'Reigning champ has entered the chat 👑', created_at: iso(0, 6) },
     ],
   };
-  groups = [uva, fantasy];
+  // Marcus invited you to his golf group; you haven't answered.
+  const golf: Group = { id: 'g_golf', name: 'Golf Crew', owner: marcus.id, members: new Set([marcus.id, jake.id]), muted: false, invited: [], created_at: iso(3),
+    season_no: 1, season_length: 'month', season_start: iso(3), join_code: 'GOLF2345', past: [] };
+  pendingInvites = [{ group_id: golf.id, invited_by: marcus.id }];
+  groups = [uva, fantasy, golf];
   // Up for grabs right now: Jake threw one out to the UVA group.
   add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: '', taker_name: 'Open bet', taker_phone_entered: false,
     terms: 'Duke covers the spread on Saturday', maker_call: 'Duke covers', taker_call: 'Duke doesn’t cover',
@@ -383,7 +391,7 @@ export const demoApi: Api = {
     authListeners.forEach((l) => l(null));
   },
   async myProfile() {
-    return me;
+    return me ? { ...me, is_admin: true } : me;
   },
   async saveProfile(name, avatarUrl) {
     me = { ...ME, venmo: me?.venmo ?? null, name: name.trim(), avatar_url: avatarUrl };
@@ -930,6 +938,41 @@ export const demoApi: Api = {
   async report(kind, target) {
     if (kind === 'comment') hidden.add(Number(target));
     if (kind === 'message') hiddenMessages.add(Number(target));
+    const msg = kind === 'message' ? Object.values(chats).flat().find((m) => m.id === Number(target)) : null;
+    const cmt = kind === 'comment' ? Object.values(comments).flat().find((c) => c.id === Number(target)) : null;
+    const bet = kind === 'bet' ? bets.find((b) => b.id === target) : null;
+    reports.push({
+      id: reportId++, kind, target, reason: null, created_at: new Date().toISOString(),
+      snapshot: msg ? { body: msg.body } : cmt ? { body: cmt.body } : bet ? { terms: bet.terms } : { name: profileOf(target)?.name },
+      reporter: lite('me'), subject: msg ? lite(msg.author) : cmt ? cmt.author : bet ? lite(bet.maker_id) : lite(target), still_there: true,
+    });
+    emit();
+  },
+  async myGroupInvites(): Promise<GroupInviteIn[]> {
+    return pendingInvites.filter((i) => !blocked.has(i.invited_by)).map((i) => {
+      const g = groupOf(i.group_id)!;
+      return { group_id: g.id, name: g.name, invited_by: lite(i.invited_by), members: g.members.size };
+    });
+  },
+  async respondGroupInvite(id, join) {
+    const inv = pendingInvites.find((i) => i.group_id === id);
+    if (!inv) throw new Error('That invite isn’t open anymore');
+    pendingInvites = pendingInvites.filter((i) => i !== inv);
+    if (join) groupOf(id)?.members.add('me');
+    emit();
+  },
+  async adminReports() {
+    return reports.filter((r) => r.still_there);
+  },
+  async adminAct(id, action) {
+    const r = reports.find((x) => x.id === id);
+    if (!r) throw new Error('Report not found');
+    if (action !== 'dismiss') {
+      if (r.kind === 'message') for (const k of Object.keys(chats)) chats[k] = chats[k].filter((m) => m.id !== Number(r.target));
+      if (r.kind === 'comment') for (const k of Object.keys(comments)) comments[k] = comments[k].filter((c) => c.id !== Number(r.target));
+    }
+    if (action === 'ban' && r.subject) blocked.add(r.subject.id);
+    reports.filter((x) => x.kind === r.kind && x.target === r.target).forEach((x) => (x.still_there = false));
     emit();
   },
   async block(id) {

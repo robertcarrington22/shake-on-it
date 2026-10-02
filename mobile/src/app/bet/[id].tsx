@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { api } from '@/lib/api';
 import { ago, flipLine, timeLeft, type View as BetView } from '@/lib/bets';
 import { inviteText, sendInvite } from '@/lib/invite';
-import { commentMenu, reportBet } from '@/lib/safety';
+import { betMenu, commentMenu, reportBet } from '@/lib/safety';
 import { field, font, useTheme } from '@/lib/theme';
 import type { BetDetail, BetEvent, Outcome } from '@/lib/types';
 import { cashAmount, openVenmo } from '@/lib/venmo';
@@ -143,6 +143,13 @@ export default function BetPage() {
             {(bet?.visibility ?? c?.visibility) === 'private' ? <T v="mono" c={sub}>private</T> : null}
             {(bet?.visibility ?? c?.visibility) === 'group' ? <T v="mono" c={sub}>{(bet?.group_name ?? c?.group_name ?? 'group').toLowerCase()} only</T> : null}
             <T v="mono" c={fg}>{label.toLowerCase()}</T>
+            {party && bet ? (
+              // People in the bet can report it or block the other side, right here.
+              <Press onPress={() => betMenu(bet.id, v?.theirId && !openMine ? { id: v.theirId, name: them } : null, () => router.back())}
+                haptic={false} style={st.betMore} accessibilityLabel="Report or block">
+                <T v="bodyStrong" c={fg}>···</T>
+              </Press>
+            ) : null}
           </View>
         </View>
 
@@ -488,6 +495,7 @@ function eventText(e: BetEvent, me: string, first: string, v: BetView): string {
 
 const st = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  betMore: { paddingHorizontal: 6, paddingVertical: 4 },
   watchers: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   more: { paddingHorizontal: 6, paddingVertical: 2 },
   msg: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },

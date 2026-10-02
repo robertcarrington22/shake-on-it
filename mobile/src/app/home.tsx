@@ -8,7 +8,7 @@ import type { View as BetView } from '@/lib/bets';
 import { enablePush, pushStatus, type PushStatus } from '@/lib/push';
 import { FEATURES } from '@/lib/features';
 import { font, radius, useTheme } from '@/lib/theme';
-import type { Card, GroupSummary, Pool } from '@/lib/types';
+import type { Card, GroupInviteIn, GroupSummary, Pool } from '@/lib/types';
 import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
 import { BetRow } from '@/components/BetRow';
@@ -38,12 +38,14 @@ export default function Home() {
   const [groups, setGroups] = useState<GroupSummary[] | null>(null);
   const [grabs, setGrabs] = useState<Card[]>([]);
   const [picks, setPicks] = useState<Pool[]>([]); // pools waiting on your pick
+  const [invites, setInvites] = useState<GroupInviteIn[]>([]); // groups waiting on your yes/no
   const loadGroups = useCallback(async () => {
     const [g, o, p] = await Promise.all([api.myGroups().catch(() => null), api.openBets().catch(() => []),
       FEATURES.pools ? api.myOpenPools().catch(() => []) : Promise.resolve([])]);
     if (g) setGroups(g);
     setGrabs(o);
     setPicks(p);
+    api.myGroupInvites().then(setInvites).catch(() => {});
   }, []);
   // Swipe between Home, Friends and Board: one horizontal pager, a vertical page per tab.
   const { width } = useWindowDimensions();
@@ -181,7 +183,11 @@ export default function Home() {
             ) : k === 'board' ? (
               <Leaderboard />
             ) : k === 'groups' ? (
-              <GroupsPage groups={groups} />
+              <GroupsPage groups={groups} invites={invites} onAnswer={async (id, join) => {
+                await api.respondGroupInvite(id, join).catch(() => {});
+                await loadGroups();
+                if (join) router.push({ pathname: '/groups/[id]', params: { id } });
+              }} />
             ) : feed === null ? (
               <T v="mono" c={t.ink3}>loading…</T>
             ) : feed.length === 0 ? (
@@ -214,11 +220,25 @@ export default function Home() {
 }
 
 /** The Groups tab: your groups, busiest first, and a way to start one. */
-function GroupsPage({ groups }: { groups: GroupSummary[] | null }) {
+function GroupsPage({ groups, invites, onAnswer }: {
+  groups: GroupSummary[] | null; invites: GroupInviteIn[]; onAnswer: (groupId: string, join: boolean) => void;
+}) {
   const t = useTheme();
   if (groups === null) return <T v="mono" c={t.ink3}>loading…</T>;
   return (
     <View style={{ gap: 14 }}>
+      {invites.map((i) => (
+        // Nobody's put in a group without saying yes.
+        <View key={i.group_id} style={[st.invite, { borderColor: t.brand }]}>
+          <T v="mono" c={t.brand}>{(i.invited_by?.name.split(' ')[0] ?? 'Someone').toLowerCase()} invited you</T>
+          <T v="h1">{i.name}</T>
+          <T v="small" c={t.ink2}>{i.members} {i.members === 1 ? 'person' : 'people'} in it</T>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
+            <Btn label="Join" kind="brand" style={{ flex: 1 }} onPress={() => onAnswer(i.group_id, true)} />
+            <Btn label="No thanks" kind="outline" style={{ flex: 1 }} onPress={() => onAnswer(i.group_id, false)} />
+          </View>
+        </View>
+      ))}
       <View style={st.groupsHead}>
         <T v="display">Groups</T>
         <Btn label="New group" kind="ink" onPress={() => router.push('/groups/new')} />
@@ -295,6 +315,7 @@ function Empty() {
 }
 
 const st = StyleSheet.create({
+  invite: { borderWidth: 2, borderRadius: radius.md, padding: 16, gap: 4 },
   grabsHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   groupsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   bar: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 10 },

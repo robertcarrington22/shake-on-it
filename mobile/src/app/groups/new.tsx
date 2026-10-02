@@ -138,7 +138,7 @@ export default function NewGroup() {
                   <Avatar name={p.name} seed={p.phone} image={p.image} size={40} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <T v="h2" lines={1}>{p.name}</T>
-                    <T v="mono" c={t.ink3}>{p.onApp ? 'on shake on it' : 'gets a text invite'}</T>
+                    <T v="mono" c={t.ink3}>{p.onApp ? 'gets an invite to join' : 'gets a text invite'}</T>
                   </View>
                   <View style={[st.tick, on ? { backgroundColor: t.brand, borderColor: t.brand } : { borderColor: t.line }]}>
                     {on ? <Check color="#FFFFFF" size={16} stroke={3.2} /> : null}

@@ -106,3 +106,16 @@ export function messageMenu(m: { id: number; author: { id: string; name: string 
   }
   if (options.length) choose('Message', opts.mine ? 'Yours' : `From ${first}`, options);
 }
+
+/** The "···" on a bet you're in: report it, or block the other person (blocking declines anything they sent you). */
+export function betMenu(betId: string, other: { id: string; name: string } | null, afterBlock?: () => void) {
+  const options: Option[] = [{
+    text: 'Report this bet',
+    run: async () => {
+      await api.report('bet', betId);
+      tell('Reported', 'Thanks. We’ll review it within 24 hours.');
+    },
+  }];
+  if (other) options.push({ text: `Block ${other.name.split(' ')[0]}`, destructive: true, run: () => blockPerson(other.id, other.name, afterBlock) });
+  choose('This bet', '', options);
+}

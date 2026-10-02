@@ -23,6 +23,9 @@ export default function Me() {
   const [counts, setCounts] = useState<{ followers: number; following: number; referrals: number } | null>(null);
   const [push, setPush] = useState<PushStatus>('unsupported');
   const [crowns, setCrowns] = useState<{ group_name: string; season_no: number }[]>([]);
+  // Checked fresh each visit: the saved profile in memory doesn't carry the admin flag after an edit.
+  const [isAdmin, setIsAdmin] = useState(false);
+  useFocusEffect(useCallback(() => { api.myProfile().then((p) => setIsAdmin(!!p?.is_admin)).catch(() => {}); }, []));
   useEffect(() => { if (session && FEATURES.seasons) api.crowns(session.userId).then(setCrowns).catch(() => {}); }, [session]);
 
   useFocusEffect(
@@ -140,6 +143,9 @@ export default function Me() {
           action={mode === 'dark' ? 'Use light' : 'Use dark'}
           onAction={() => setMode(mode === 'dark' ? 'light' : 'dark')}
         />
+        {isAdmin ? (
+          <Setting title="Reports" detail="Moderation inbox (admins only)" action="Review" onAction={() => router.push('/moderation')} />
+        ) : null}
         <Setting title="Blocked people" detail="They can’t bet you, follow you, or see your trash talk" action="Manage" onAction={() => router.push('/blocked')} />
         <Setting title="Privacy policy" detail="What we keep and why" action="Read" onAction={() => Linking.openURL(legalLink('privacy'))} />
         <Setting title="Terms" detail="The rules of the app" action="Read" onAction={() => Linking.openURL(legalLink('terms'))} />
