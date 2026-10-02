@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { font, hue, radius, useTheme } from '@/lib/theme';
+import { useReveal } from '@/lib/keyboard';
 import { Check } from './icons';
 
 /* ---------- Type ---------- */
@@ -144,8 +145,9 @@ export function Option({ label, sub, on, onPress, first }: { label: string; sub?
 }
 
 /* ---------- Underline input ---------- */
-export function Field({ label, style, big, onColor, ...rest }: TextInputProps & { label?: string; big?: boolean; onColor?: boolean }) {
+export function Field({ label, style, big, onColor, onFocus, ...rest }: TextInputProps & { label?: string; big?: boolean; onColor?: boolean }) {
   const t = useTheme();
+  const reveal = useReveal();
   const fg = onColor ? '#FFFFFF' : t.ink;
   return (
     <View style={{ gap: 4 }}>
@@ -159,6 +161,7 @@ export function Field({ label, style, big, onColor, ...rest }: TextInputProps & 
           Platform.OS === 'web' && ({ outlineStyle: 'none' } as object),
           style,
         ]}
+        onFocus={(e) => { onFocus?.(e); setTimeout(reveal, 80); }}
         {...rest}
       />
     </View>

@@ -1,15 +1,20 @@
 import { useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { api } from '@/lib/api';
 import { toKey, typeAhead } from '@/lib/phone';
 import { font, useTheme } from '@/lib/theme';
+import { useKeyboardShown } from '@/lib/keyboard';
 import { Screen } from '@/components/Screen';
 import { Btn, T } from '@/components/ui';
 import { Logo } from '@/components/Logo';
 
 export default function Welcome() {
   const t = useTheme();
+  const typing = useKeyboardShown();
+  const { height } = useWindowDimensions();
+  // The keypad takes ~40% of the screen, so the brand steps back while you type: a smaller mark, and no logo on short phones.
+  const logo = !typing ? 150 : height >= 760 ? 64 : 0;
   const [raw, setRaw] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -34,13 +39,12 @@ export default function Welcome() {
     <Screen
       bg={t.brand}
       light
-      scroll={false}
-      style={{ justifyContent: 'space-between' }}
+      style={{ flexGrow: 1, justifyContent: 'space-between', gap: 24 }}
       footer={<Btn label="Text me a code" kind="paper" big loading={busy} disabled={!key} onPress={send} />}
     >
-      <View style={{ paddingTop: 28, gap: 14 }}>
-        <Logo size={150} gap={t.brand} />
-        <Text style={st.mark}>{'Shake\non it.'}</Text>
+      <View style={{ paddingTop: typing ? 8 : 28, gap: typing ? 10 : 14 }}>
+        {logo ? <Logo size={logo} gap={t.brand} /> : null}
+        <Text style={[st.mark, typing && st.markSmall]}>{'Shake\non it.'}</Text>
         <Text style={st.tag}>Friendly bets, on the record.</Text>
       </View>
 
@@ -76,6 +80,7 @@ export default function Welcome() {
 
 const st = StyleSheet.create({
   mark: { fontFamily: font.black, fontSize: 84, lineHeight: 76, letterSpacing: -5, color: '#FFFFFF' },
+  markSmall: { fontSize: 56, lineHeight: 52, letterSpacing: -3 },
   tag: { fontFamily: font.heavy, fontSize: 24, lineHeight: 28, letterSpacing: -0.8, color: '#FFFFFF' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 2.5, borderBottomColor: '#FFFFFF', paddingBottom: 6 },
   cc: { fontFamily: font.black, fontSize: 32, letterSpacing: -1, color: 'rgba(255,255,255,0.6)' },

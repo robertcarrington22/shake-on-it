@@ -125,7 +125,7 @@ export default function BetPage() {
 
   return (
     <>
-      <Screen bg={bg} light={light} footer={party ? dock() : spectatorDock()}>
+      <Screen bg={bg} light={light} footer={party ? dock() : spectatorDock()} hideFooterWhileTyping>
         <View style={st.head}>
           <NavButton onColor={onColor} />
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>

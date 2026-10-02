@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { inviteText, sendInvite } from '@/lib/invite';
 import { pretty } from '@/lib/phone';
 import { font, radius, useTheme } from '@/lib/theme';
+import { RevealContext, useKeyboardScroll } from '@/lib/keyboard';
 import type { Bet, Person, StakesKind, Visibility } from '@/lib/types';
 import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
@@ -66,6 +67,10 @@ const webNoOutline = Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object
 export default function NewBet() {
   const t = useTheme();
   const ins = useSafeAreaInsets();
+  const kb = useKeyboardScroll();
+  // Pinned buttons ride on the keyboard; the home-indicator inset is under it then.
+  const footPad = kb.shown ? 10 : ins.bottom + 14;
+  const iosPad = Platform.OS === 'ios' ? 'padding' : undefined;
   const { profile, session } = useSession();
   const { people, views, access, loadContacts, nameFor, imageFor } = useData();
   // Arriving from someone's profile ("Bet them"): skip straight to the bet.
@@ -175,10 +180,11 @@ export default function NewBet() {
   /* ---------- review (orange field) ---------- */
   if (step === 'review' && who) {
     return (
-      <View style={{ flex: 1, backgroundColor: t.brand, paddingTop: ins.top + 6 }}>
+      <RevealContext.Provider value={kb.reveal}>
+      <KeyboardAvoidingView behavior={iosPad} style={{ flex: 1, backgroundColor: t.brand, paddingTop: ins.top + 6 }}>
         <StatusBar style="light" />
         <TopBar idx={idx} onBack={back} onColor />
-        <ScrollView contentContainerStyle={{ padding: 22, paddingBottom: 30, gap: 28 }} showsVerticalScrollIndicator={false}>
+        <ScrollView {...kb.scrollProps} contentContainerStyle={{ padding: 22, paddingBottom: 30, gap: 28 }} showsVerticalScrollIndicator={false}>
           <Poster
             terms={terms.trim()}
             me={{ name: profile?.name ?? 'You', seed: session?.phone ?? 'me', call: mine.trim(), image: profile?.avatar_url }}
@@ -246,20 +252,23 @@ export default function NewBet() {
           </View>
           {err ? <T v="bodyStrong" c="#FFFFFF">{err}</T> : null}
         </ScrollView>
-        <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: ins.bottom + 14 }}>
+        <View onLayout={(e) => kb.setFooterHeight(e.nativeEvent.layout.height)} style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: footPad }}>
           <Btn label={`Send to ${them}`} kind="paper" big loading={busy} onPress={send} />
         </View>
-      </View>
+      </KeyboardAvoidingView>
+      </RevealContext.Provider>
     );
   }
 
   /* ---------- who / what / stakes ---------- */
+  if (step === 'who') kb.setFooterHeight(0); // no Next button on this step
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 6 }}>
+    <RevealContext.Provider value={kb.reveal}>
+    <KeyboardAvoidingView behavior={iosPad} style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 6 }}>
       <StatusBar style={t.statusBar} />
       <TopBar idx={idx} onBack={back} />
 
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40, gap: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView {...kb.scrollProps} contentContainerStyle={{ padding: 20, paddingBottom: kb.shown ? 20 : 40, gap: 24 }} showsVerticalScrollIndicator={false}>
         {step === 'who' && (
           <Who
             people={people}
@@ -380,11 +389,12 @@ export default function NewBet() {
       </ScrollView>
 
       {step !== 'who' && (
-        <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: ins.bottom + 14 }}>
+        <View onLayout={(e) => kb.setFooterHeight(e.nativeEvent.layout.height)} style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: footPad }}>
           <Btn label="Next" kind="ink" big disabled={!canNext} onPress={next} />
         </View>
       )}
-    </View>
+    </KeyboardAvoidingView>
+    </RevealContext.Provider>
   );
 }
 

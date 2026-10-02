@@ -4,28 +4,47 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { router } from 'expo-router';
 import { useTheme } from '@/lib/theme';
+import { RevealContext, useKeyboardScroll } from '@/lib/keyboard';
 import { Back, Close } from './icons';
 import { Press } from './ui';
 
-/** Page frame: safe areas, a color field (theme ground by default), optional scroll, optional pinned footer. */
-export function Screen({ children, footer, scroll = true, bg, pad = 20, style, light }: {
+/**
+ * Page frame: safe areas, a color field (theme ground by default), optional scroll, optional pinned footer.
+ * With the keyboard up the footer rides just above it, unless `hideFooterWhileTyping` (for footers that
+ * aren't the next step, like a bet's action buttons while you write trash talk).
+ */
+export function Screen({ children, footer, scroll = true, bg, pad = 20, style, light, hideFooterWhileTyping }: {
   children: ReactNode; footer?: ReactNode; scroll?: boolean; bg?: string; pad?: number; style?: StyleProp<ViewStyle>; light?: boolean;
+  hideFooterWhileTyping?: boolean;
 }) {
   const t = useTheme();
   const ins = useSafeAreaInsets();
-  const body = { paddingHorizontal: pad, paddingTop: ins.top + 8, paddingBottom: footer ? 24 : ins.bottom + 28 };
+  const kb = useKeyboardScroll();
+  const showFooter = !!footer && !(hideFooterWhileTyping && kb.shown);
+  if (!showFooter) kb.setFooterHeight(0);
+  const body = { paddingHorizontal: pad, paddingTop: ins.top + 8, paddingBottom: showFooter ? 24 : kb.shown ? 20 : ins.bottom + 28 };
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: bg ?? t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <StatusBar style={light ? 'light' : t.statusBar} />
-      {scroll ? (
-        <ScrollView contentContainerStyle={[body, style]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          {children}
-        </ScrollView>
-      ) : (
-        <View style={[{ flex: 1 }, body, style]}>{children}</View>
-      )}
-      {footer ? <View style={{ paddingHorizontal: pad, paddingTop: 12, paddingBottom: ins.bottom + 14, gap: 10 }}>{footer}</View> : null}
-    </KeyboardAvoidingView>
+    <RevealContext.Provider value={kb.reveal}>
+      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: bg ?? t.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <StatusBar style={light ? 'light' : t.statusBar} />
+        {scroll ? (
+          <ScrollView {...kb.scrollProps} contentContainerStyle={[body, style]} showsVerticalScrollIndicator={false}>
+            {children}
+          </ScrollView>
+        ) : (
+          <View style={[{ flex: 1 }, body, style]}>{children}</View>
+        )}
+        {showFooter ? (
+          <View
+            onLayout={(e) => kb.setFooterHeight(e.nativeEvent.layout.height)}
+            // The home-indicator inset sits under the keyboard, so drop it while typing.
+            style={{ paddingHorizontal: pad, paddingTop: 12, paddingBottom: kb.shown ? 10 : ins.bottom + 14, gap: 10 }}
+          >
+            {footer}
+          </View>
+        ) : null}
+      </KeyboardAvoidingView>
+    </RevealContext.Provider>
   );
 }
 
