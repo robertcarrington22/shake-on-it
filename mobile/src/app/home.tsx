@@ -57,7 +57,8 @@ export default function Home() {
     // Cash still riding: bets both sides shook that aren't decided yet. A stake that's just an amount
     // ("$25", or "25" from before the money box) counts; dares and dinners don't.
     const cash = (s: string) => (/^\s*\$?\s*\d[\d,]*(\.\d+)?\s*$/.test(s) ? Number(s.replace(/[^\d.]/g, '')) || 0 : 0);
-    const riding = views.filter((v) => ['live', 'called', 'disputed'].includes(v.bet.status));
+    // Only bets where both sides put up money; if either side owes a thing ("a beer"), the bet is left out entirely.
+    const riding = views.filter((v) => ['live', 'called', 'disputed'].includes(v.bet.status) && cash(v.myStake) > 0 && cash(v.theirStake) > 0);
     const risk = riding.reduce((n, v) => n + cash(v.myStake), 0);
     const toWin = riding.reduce((n, v) => n + cash(v.theirStake), 0);
     return {
