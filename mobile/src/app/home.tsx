@@ -79,9 +79,10 @@ export default function Home() {
     const yourMove = views.filter((v) => v.needsMe).sort(by);
     const live = views.filter((v) => v.bet.status === 'live' && !v.needsMe)
       .sort((a, b) => (a.bet.settle_by ?? '9999').localeCompare(b.bet.settle_by ?? '9999'));
-    const collect = views.filter((v) => v.bet.status === 'owed' && v.iWon).sort(by);
-    const waiting = views.filter((v) => !v.needsMe && ['offered', 'called', 'paying'].includes(v.bet.status)).sort(by);
-    const done = views.filter((v) => v.closed).sort(by);
+    // Once a bet is called it lives in Settled (unless it's your move: confirming or paying stays up top).
+    const settled = views.filter((v) => !v.needsMe && ['called', 'owed', 'paying', 'paid', 'push'].includes(v.bet.status)).sort(by);
+    const waiting = views.filter((v) => !v.needsMe && v.bet.status === 'offered').sort(by);
+    const done = views.filter((v) => ['declined', 'withdrawn'].includes(v.bet.status)).sort(by);
     const debts = views.filter((v) => (v.bet.status === 'owed' || v.bet.status === 'paying') && v.iWon !== null);
     const decided = views.filter((v) => ['owed', 'paying', 'paid'].includes(v.bet.status));
     // Cash still riding: bets both sides shook that aren't decided yet. A stake that's just an amount
@@ -93,7 +94,7 @@ export default function Home() {
     const toWin = riding.reduce((n, v) => n + cash(v.theirStake), 0);
     return {
       risk, toWin,
-      yourMove, live, collect, waiting, done,
+      yourMove, live, settled, waiting, done,
       owedToMe: debts.filter((v) => v.iWon), iOwe: debts.filter((v) => v.iWon === false),
       w: decided.filter((v) => v.iWon).length, l: decided.filter((v) => v.iWon === false).length,
     };
@@ -173,10 +174,10 @@ export default function Home() {
                         {picks.map((p, i) => <PoolRow key={p.id} p={p} first={!grabs.length && i === 0} />)}
                       </View>
                     ) : null}
-                    <Section title="Collect" items={g.collect} />
                     <Section title="Live" items={g.live} />
                     <Section title="Waiting on them" items={g.waiting} />
-                    <Section title="Done" items={g.done} />
+                    <Section title="Settled" items={g.settled} />
+                    <Section title="Passed or pulled" items={g.done} />
                   </>
                 )}
               </>
