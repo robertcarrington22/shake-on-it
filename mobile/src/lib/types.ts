@@ -12,7 +12,7 @@ export type BetStatus =
 
 export type Outcome = 'maker' | 'taker' | 'push';
 export type StakesKind = 'drinks' | 'meal' | 'cash' | 'dare' | 'other';
-export type Visibility = 'public' | 'private';
+export type Visibility = 'public' | 'private' | 'group';
 
 export type Bet = {
   id: string;
@@ -33,6 +33,12 @@ export type Bet = {
   status: BetStatus;
   outcome: Outcome | null;
   visibility: Visibility;
+  /** The group it's in: only that group can see it (visibility 'group'). */
+  group_id?: string | null;
+  group_name?: string | null;
+  /** Thrown out to a group: first member to shake takes it. Stays true after it's taken or closes. */
+  open?: boolean;
+  open_until?: string | null;
   invite_code: string;
   called_by: string | null;
   accepted_at: string | null;
@@ -69,6 +75,7 @@ export type NewBet = {
   settleLabel: string | null;
   visibility: Visibility;
   oddsLine?: string | null; // set only when the maker used Create odds
+  groupId?: string | null; // with visibility 'group': only this group can watch it
 };
 
 /** Someone in your address book. */
@@ -97,6 +104,10 @@ export type Card = {
   settle_by: string | null;
   settle_label: string | null;
   odds_line?: string | null;
+  group_id?: string | null;
+  group_name?: string | null;
+  open?: boolean;
+  open_until?: string | null;
   accepted_at: string | null;
   settled_at: string | null;
   created_at: string;
@@ -107,6 +118,33 @@ export type Card = {
   comments: number;
   i_watch: boolean;
 };
+
+/* ---------- groups ---------- */
+export type GroupSummary = {
+  id: string;
+  name: string;
+  role: 'owner' | 'member';
+  muted: boolean;
+  member_count: number;
+  members: PersonLite[]; // first few, for the face pile
+  open_count: number; // open bets in here you could take right now
+  last_at: string;
+};
+export type GroupDetail = {
+  id: string;
+  name: string;
+  role: 'owner' | 'member';
+  muted: boolean;
+  created_at: string;
+  members: (PersonLite & { role: 'owner' | 'member' })[];
+  invited: string[]; // names of people invited who aren't on the app yet
+  open: Card[]; // still up for grabs
+  bets: Card[]; // live and settled bets in the group
+};
+/** Someone being added to a group: an app user by id, or a contact by number (they join when they sign up). */
+export type GroupInvite = { id?: string; phone?: string; name: string };
+/** An open bet thrown out to a group. */
+export type NewOpenBet = Omit<NewBet, 'takerPhone' | 'takerId' | 'takerName' | 'visibility'> & { groupId: string };
 
 export type Comment = { id: number; body: string; created_at: string; author: PersonLite };
 export type BetDetail = Card & { thread: Comment[]; watcher_people: PersonLite[] };

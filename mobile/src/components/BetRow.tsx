@@ -5,7 +5,7 @@ import { dueLabel, stakesLine, type View as BetView } from '@/lib/bets';
 import { field, useTheme } from '@/lib/theme';
 import { useData } from '@/state/data';
 import { Avatar, Press, T, V } from './ui';
-import { Lock } from './icons';
+import { GroupsIcon, Lock } from './icons';
 import { InvisibleInk } from './InvisibleInk';
 
 /**
@@ -15,7 +15,8 @@ import { InvisibleInk } from './InvisibleInk';
 export function BetRow({ v, first }: { v: BetView; first?: boolean }) {
   const t = useTheme();
   const { nameFor, imageFor } = useData();
-  const name = nameFor(v.theirPhone, v.theirId);
+  const openNoTaker = !!v.bet.open && !v.bet.taker_id;
+  const name = openNoTaker ? v.bet.group_name ?? 'Group' : nameFor(v.theirPhone, v.theirId);
   const f = field(t, v);
   const statusColor = v.closed ? t.ink3 : f.bg === t.ink ? t.ink2 : f.bg;
   const due = v.bet.status === 'offered' || v.bet.status === 'live' ? dueLabel(v.bet.settle_by, v.bet.settle_label).toLowerCase() : null;
@@ -39,6 +40,12 @@ export function BetRow({ v, first }: { v: BetView; first?: boolean }) {
             <View style={[st.tag, { backgroundColor: t.sunk }]} accessibilityLabel="Private bet">
               <Lock color={t.ink2} />
               <T v="mono" c={t.ink2}>private</T>
+            </View>
+          ) : v.bet.visibility === 'group' && v.bet.group_name ? (
+            // Group bets say which group can see them.
+            <View style={[st.tag, { backgroundColor: t.sunk, flexShrink: 1 }]} accessibilityLabel={`Only ${v.bet.group_name} can see this`}>
+              <GroupsIcon color={t.ink2} size={14} />
+              <T v="mono" c={t.ink2} lines={1}>{v.bet.group_name.toLowerCase()}</T>
             </View>
           ) : null}
         </View>

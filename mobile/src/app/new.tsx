@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -10,10 +10,10 @@ import { asMoney } from '@/lib/bets';
 import { pretty } from '@/lib/phone';
 import { font, radius, useTheme } from '@/lib/theme';
 import { RevealContext, useKeyboardScroll } from '@/lib/keyboard';
-import type { Bet, Person, StakesKind, Visibility } from '@/lib/types';
+import type { Bet, GroupSummary, Person, StakesKind, Visibility } from '@/lib/types';
 import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
-import { Close, Search, Chevron } from '@/components/icons';
+import { Close, GroupsIcon, Search, Chevron } from '@/components/icons';
 import { Poster } from '@/components/Poster';
 import { Avatar, Btn, Field, Option, Press, T } from '@/components/ui';
 
@@ -95,14 +95,22 @@ export default function NewBet() {
   const { profile, session } = useSession();
   const { people, views, access, loadContacts, nameFor, imageFor } = useData();
   // Arriving from someone's profile ("Bet them"): skip straight to the bet.
-  const params = useLocalSearchParams<{ uid?: string; uname?: string; uimg?: string }>();
+  // From a group page ("Throw out a bet"): the group is already picked.
+  const params = useLocalSearchParams<{ uid?: string; uname?: string; uimg?: string; group?: string; gname?: string }>();
   const preset: Person | null = params.uid
     ? people.find((p) => p.profileId === params.uid) ??
       { phone: '', name: params.uname ?? 'Them', onApp: true, profileId: params.uid, image: params.uimg || null }
     : null;
 
-  const [step, setStep] = useState<Step>(preset ? 'what' : 'who');
+  const [step, setStep] = useState<Step>(preset || params.group ? 'what' : 'who');
   const [who, setWho] = useState<Person | null>(preset);
+  // An open bet: thrown out to a whole group, first to shake takes it (instead of a person in `who`).
+  const [toGroup, setToGroup] = useState<{ id: string; name: string } | null>(
+    params.group ? { id: params.group, name: params.gname ?? 'your group' } : null);
+  const [myGroups, setMyGroups] = useState<GroupSummary[]>([]);
+  useEffect(() => { api.myGroups().then(setMyGroups).catch(() => {}); }, []);
+  // A 1v1 only one group can watch (visibility 'group').
+  const [watchGroup, setWatchGroup] = useState<{ id: string; name: string } | null>(null);
   const [terms, setTerms] = useState('');
   const [mine, setMine] = useState('Yes');
   const [theirs, setTheirs] = useState('No');
@@ -133,29 +141,45 @@ export default function NewBet() {
   const theirStake = money ? dollars(!odds ? amt : maker ? String(win) : theirAmt) : asMoney(theirStakes.trim());
 
   const idx = ORDER.indexOf(step);
-  const them = who?.name.split(' ')[0] ?? 'Them';
+  const them = toGroup ? 'Whoever takes it' : who?.name.split(' ')[0] ?? 'Them';
   const next = () => { setErr(''); setStep(ORDER[idx + 1]); };
   const back = () => { setErr(''); if (idx <= 0) router.back(); else setStep(ORDER[idx - 1]); };
 
   const canNext = {
-    who: !!who,
+    who: !!who || !!toGroup,
     what: terms.trim().length >= 3 && !!mine.trim() && !!theirs.trim(),
     stakes: odds ? !!mineStake && !!theirStake : !!mineStake,
     review: true,
     sent: true,
   }[step];
 
+  const kindNow: StakesKind = money || (mineStake.startsWith('$') && (!odds || theirStake.startsWith('$'))) ? 'cash' : odds ? 'other' : kind;
+  const lineNow = money && odds && maker && odd !== 100 ? oddsLabel(odd) : null;
+
   const send = async () => {
-    if (!who) return;
+    if (!who && !toGroup) return;
     setBusy(true);
     setErr('');
     try {
+      if (toGroup) {
+        const b = await api.createOpenBet({
+          groupId: toGroup.id, terms: terms.trim(), makerCall: mine.trim(), takerCall: theirs.trim(),
+          stakes: mineStake, takerStakes: odds ? theirStake : null, stakesKind: kindNow,
+          settleBy: when.date, settleLabel: when.rough ?? null, oddsLine: lineNow,
+        });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setMade(b);
+        setStep('sent');
+        return;
+      }
+      if (!who) return;
       const b = await api.createBet({
         takerPhone: who.phone, takerId: who.profileId, takerName: who.name, terms: terms.trim(), makerCall: mine.trim(), takerCall: theirs.trim(),
         stakes: mineStake, takerStakes: odds ? theirStake : null,
         // A typed number in "Something else" is still money ("25" was saved as "$25" above).
-        stakesKind: money || (mineStake.startsWith('$') && (!odds || theirStake.startsWith('$'))) ? 'cash' : odds ? 'other' : kind, settleBy: when.date, settleLabel: when.rough ?? null, visibility,
-        oddsLine: money && odds && maker && odd !== 100 ? oddsLabel(odd) : null,
+        stakesKind: kindNow, settleBy: when.date, settleLabel: when.rough ?? null,
+        visibility: watchGroup ? 'group' : visibility, groupId: watchGroup?.id ?? null,
+        oddsLine: lineNow,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setMade(b);
@@ -180,6 +204,22 @@ export default function NewBet() {
     }
     return out.slice(0, 8);
   }, [views, nameFor, imageFor]);
+
+  /* ---------- sent: thrown out to a group ---------- */
+  if (step === 'sent' && toGroup && made) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.brand, paddingTop: ins.top + 10, paddingBottom: ins.bottom + 14 }}>
+        <StatusBar style="light" />
+        <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: 22, gap: 14, paddingBottom: 28 }}>
+          <Text style={st.sentTitle}>Thrown out.</Text>
+          <Text style={st.sentSub}>Everyone in {toGroup.name} just got a ping. First to shake takes it. It stays open for 24 hours.</Text>
+        </View>
+        <View style={{ paddingHorizontal: 20, gap: 10 }}>
+          <Btn label="Done" kind="paper" big onPress={() => router.back()} />
+        </View>
+      </View>
+    );
+  }
 
   /* ---------- sent ---------- */
   if (step === 'sent' && who && made) {
@@ -213,7 +253,7 @@ export default function NewBet() {
   }
 
   /* ---------- review (orange field) ---------- */
-  if (step === 'review' && who) {
+  if (step === 'review' && (who || toGroup)) {
     return (
       <RevealContext.Provider value={kb.reveal}>
       <KeyboardAvoidingView behavior={iosPad} style={{ flex: 1, backgroundColor: t.brand, paddingTop: ins.top + 6 }}>
@@ -223,14 +263,15 @@ export default function NewBet() {
           <Poster
             terms={terms.trim()}
             me={{ name: profile?.name ?? 'You', seed: session?.phone ?? 'me', call: mine.trim(), image: profile?.avatar_url }}
-            them={{ name: who.name, seed: who.phone || who.profileId || 'x', call: theirs.trim(), image: who.image }}
+            them={toGroup ? { name: `Anyone in ${toGroup.name}`, seed: toGroup.id, call: theirs.trim(), image: null }
+              : { name: who!.name, seed: who!.phone || who!.profileId || 'x', call: theirs.trim(), image: who!.image }}
             stakes={mineStake}
             theirStakes={odds ? theirStake : null}
             line={money && odds && maker && odd !== 100 ? oddsLabel(odd) : null}
             settleBy={when.date}
             settleLabel={when.rough ?? null}
             pending="them"
-            invited={!who.onApp}
+            invited={!toGroup && !who!.onApp}
             fg="#FFFFFF"
             sub="rgba(255,255,255,0.72)"
           />
@@ -271,25 +312,52 @@ export default function NewBet() {
             ) : null}
           </View>
 
-          <View style={{ gap: 10 }}>
-            <T v="mono" c="rgba(255,255,255,0.75)">who can see it</T>
-            <View style={st.toggle}>
-              {(['public', 'private'] as Visibility[]).map((v) => (
-                <Press key={v} onPress={() => setVisibility(v)} style={[st.toggleOpt, visibility === v && { backgroundColor: '#FFFFFF' }]} flex={1}>
-                  <T v="bodyStrong" c={visibility === v ? t.brand : '#FFFFFF'} center>{v === 'public' ? 'Public' : 'Private'}</T>
-                </Press>
-              ))}
+          {toGroup ? (
+            <View style={{ gap: 6 }}>
+              <T v="mono" c="rgba(255,255,255,0.75)">who can take it</T>
+              <T v="bodyStrong" c="#FFFFFF">Anyone in {toGroup.name}. First to shake takes it.</T>
+              <T v="small" c="rgba(255,255,255,0.85)">Everyone in the group gets a ping. It stays open for 24 hours, and only the group can see it.</T>
             </View>
-            <T v="small" c="rgba(255,255,255,0.85)">
-              {visibility === 'public'
-                ? 'Once you both shake, friends can see it, watch it, and talk trash.'
-                : 'Only you and ' + them + '. Nobody else ever sees it.'}
-            </T>
-          </View>
+          ) : (
+            <View style={{ gap: 10 }}>
+              <T v="mono" c="rgba(255,255,255,0.75)">who can see it</T>
+              <View style={st.toggle}>
+                {(['public', 'private'] as Visibility[]).map((v) => {
+                  const on = !watchGroup && visibility === v;
+                  return (
+                    <Press key={v} onPress={() => { setWatchGroup(null); setVisibility(v); }} style={[st.toggleOpt, on && { backgroundColor: '#FFFFFF' }]} flex={1}>
+                      <T v="bodyStrong" c={on ? t.brand : '#FFFFFF'} center>{v === 'public' ? 'Public' : 'Private'}</T>
+                    </Press>
+                  );
+                })}
+              </View>
+              {myGroups.length ? (
+                // Or just one group: a 1v1 only that group can watch.
+                <View style={st.wrap}>
+                  {myGroups.map((g) => {
+                    const on = watchGroup?.id === g.id;
+                    return (
+                      <Press key={g.id} onPress={() => setWatchGroup(on ? null : { id: g.id, name: g.name })}
+                        style={[st.whenChip, on && { backgroundColor: '#FFFFFF' }]} accessibilityLabel={`Only ${g.name} can see it`}>
+                        <T v="bodyStrong" c={on ? t.brand : '#FFFFFF'} style={{ fontSize: 15 }}>Only {g.name}</T>
+                      </Press>
+                    );
+                  })}
+                </View>
+              ) : null}
+              <T v="small" c="rgba(255,255,255,0.85)">
+                {watchGroup
+                  ? `Once you both shake, only ${watchGroup.name} can see it, watch it, and talk trash.`
+                  : visibility === 'public'
+                    ? 'Once you both shake, friends can see it, watch it, and talk trash.'
+                    : 'Only you and ' + them + '. Nobody else ever sees it.'}
+              </T>
+            </View>
+          )}
           {err ? <T v="bodyStrong" c="#FFFFFF">{err}</T> : null}
         </ScrollView>
         <View onLayout={(e) => kb.setFooterHeight(e.nativeEvent.layout.height)} style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: footPad }}>
-          <Btn label={`Send to ${them}`} kind="paper" big loading={busy} onPress={send} />
+          <Btn label={toGroup ? `Throw it out to ${toGroup.name}` : `Send to ${them}`} kind="paper" big loading={busy} onPress={send} />
         </View>
       </KeyboardAvoidingView>
       </RevealContext.Provider>
@@ -312,7 +380,9 @@ export default function NewBet() {
             access={access}
             selfPhone={session?.phone ?? ''}
             onAllow={() => loadContacts(true)}
-            onPick={(p) => { setWho(p); setStep('what'); setTimeout(() => termsRef.current?.focus(), 350); }}
+            onPick={(p) => { setToGroup(null); setWho(p); setStep('what'); setTimeout(() => termsRef.current?.focus(), 350); }}
+            groups={myGroups}
+            onPickGroup={(g) => { setWho(null); setToGroup({ id: g.id, name: g.name }); setStep('what'); setTimeout(() => termsRef.current?.focus(), 350); }}
           />
         )}
 
@@ -525,8 +595,9 @@ function TopBar({ idx, onBack, onColor }: { idx: number; onBack: () => void; onC
   );
 }
 
-function Who({ people, rivals, access, selfPhone, onAllow, onPick }: {
+function Who({ people, rivals, access, selfPhone, onAllow, onPick, groups, onPickGroup }: {
   people: Person[]; rivals: Person[]; access: string; selfPhone: string; onAllow: () => void; onPick: (p: Person) => void;
+  groups: GroupSummary[]; onPickGroup: (g: GroupSummary) => void;
 }) {
   const t = useTheme();
   const [q, setQ] = useState('');
@@ -559,6 +630,21 @@ function Who({ people, rivals, access, selfPhone, onAllow, onPick }: {
           />
         </View>
       ) : null}
+
+      {!query && groups.length > 0 && (
+        // Throw it out to a group: everyone gets a ping, first to shake takes it.
+        <View style={{ gap: 8 }}>
+          <T v="mono" c={t.ink2}>throw it out to a group</T>
+          <View style={st.wrap}>
+            {groups.map((g) => (
+              <Press key={g.id} onPress={() => onPickGroup(g)} style={[st.groupChip, { borderColor: t.ink }]} accessibilityLabel={`Throw it out to ${g.name}`}>
+                <GroupsIcon color={t.ink} size={18} />
+                <T v="bodyStrong">{g.name}</T>
+              </Press>
+            ))}
+          </View>
+        </View>
+      )}
 
       {!query && rivals.length > 0 && (
         <View style={{ gap: 12 }}>
@@ -629,6 +715,7 @@ const st = StyleSheet.create({
   stepText: { fontFamily: font.black, fontSize: 30, lineHeight: 34 },
   oddsNum: { fontFamily: font.black, fontSize: 48, lineHeight: 52, letterSpacing: -2 },
   chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
+  groupChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 },
   side: { fontFamily: font.heavy, fontSize: 16, letterSpacing: -0.3 },
   callRow: { flexDirection: 'row', gap: 16 },

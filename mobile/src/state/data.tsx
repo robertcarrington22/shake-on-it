@@ -179,7 +179,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const iMade = b.maker_id === session.userId;
       const theirId = iMade ? b.taker_id : b.maker_id;
       const key = b.their_phone ?? (theirId && phoneById[theirId]) ?? `id:${theirId ?? b.id}`;
-      return view(b, session.userId, nameFor(key, theirId), key);
+      // An open bet nobody's taken yet is "against" the whole group.
+      const name = b.open && !b.taker_id ? b.group_name ?? 'Your group' : nameFor(key, theirId);
+      return view(b, session.userId, name, key);
     });
   }, [bets, session, nameFor, phoneById]);
 

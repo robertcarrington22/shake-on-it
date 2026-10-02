@@ -81,6 +81,13 @@ export function view(bet: Bet, myId: string, theirName: string, theirKey: string
   let label = '', tone: Tone = 'muted', line = '', needsMe = false;
   switch (bet.status) {
     case 'offered':
+      // Thrown out to a group: nobody's taken it yet.
+      if (bet.open && !bet.taker_id) {
+        label = 'Open'; tone = 'wait';
+        line = iMade ? `Open in ${bet.group_name ?? 'your group'} · ${timeLeft(bet.open_until)}` : `Up for grabs in ${bet.group_name ?? 'your group'}`;
+        needsMe = false;
+        break;
+      }
       // Not on the app yet: they accept or pass from the invite link (or after they join).
       if (iMade) { label = 'Waiting'; tone = 'wait'; line = bet.taker_id ? `Waiting on ${them} to shake` : `Waiting on ${them} to answer`; }
       else { label = 'Your move'; tone = 'brand'; line = `${them} wants to bet you`; needsMe = true; }
@@ -119,6 +126,10 @@ export function view(bet: Bet, myId: string, theirName: string, theirKey: string
       break;
     case 'withdrawn':
       label = 'Pulled'; tone = 'muted'; line = iMade ? 'You pulled it' : `${them} pulled it`;
+      if (bet.open && !bet.taker_id) {
+        label = 'Closed';
+        line = bet.open_until && new Date(bet.open_until).getTime() <= Date.now() ? 'Nobody took it' : 'You took it down';
+      }
       break;
   }
 
@@ -126,7 +137,7 @@ export function view(bet: Bet, myId: string, theirName: string, theirKey: string
   return {
     bet, iMade,
     theirPhone: theirKey,
-    canText: isPhoneKey(theirKey),
+    canText: !(bet.open && !bet.taker_id) && isPhoneKey(theirKey),
     theirId: iMade ? bet.taker_id : bet.maker_id,
     myCall: iMade ? bet.maker_call : bet.taker_call,
     theirCall: iMade ? bet.taker_call : bet.maker_call,
@@ -138,6 +149,14 @@ export function view(bet: Bet, myId: string, theirName: string, theirKey: string
     open: ['offered', 'live', 'called', 'disputed'].includes(bet.status),
     closed,
   };
+}
+
+/** "18h left", "40m left", "closing" for an open bet's 24-hour window. */
+export function timeLeft(until: string | null | undefined): string {
+  const ms = until ? new Date(until).getTime() - Date.now() : 0;
+  if (ms <= 0) return 'closing';
+  const h = Math.floor(ms / 36e5);
+  return h >= 1 ? `${h}h left` : `${Math.max(1, Math.round(ms / 6e4))}m left`;
 }
 
 export function fmtDate(d: string | null): string {
