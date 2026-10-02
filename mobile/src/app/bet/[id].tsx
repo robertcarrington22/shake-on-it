@@ -3,7 +3,7 @@ import { AppState, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { api } from '@/lib/api';
-import { ago, flipLine, type View as BetView } from '@/lib/bets';
+import { ago, flipLine, timeLeft, type View as BetView } from '@/lib/bets';
 import { inviteText, sendInvite } from '@/lib/invite';
 import { commentMenu, reportBet } from '@/lib/safety';
 import { field, font, useTheme } from '@/lib/theme';
@@ -105,9 +105,18 @@ export default function BetPage() {
     line = s.text;
     label = 'watching';
   }
+  // An open bet in one of your groups that nobody's taken: you're looking at it as the would-be taker.
+  const takeable = !v && !!c && !!c.open && c.status === 'offered' && !c.taker && c.maker.id !== session.userId;
+  if (takeable && c) {
+    bg = t.brand; fg = W; sub = W2; light = true;
+    line = `${c.maker.name.split(' ')[0]} threw this out to ${c.group_name ?? 'the group'}`;
+    label = `up for grabs · ${timeLeft(c.open_until)}`;
+  }
   const onColor = fg === W;
   const bet = v?.bet;
-  const them = v ? nameFor(v.theirPhone, v.theirId) : '';
+  // Your own open bet nobody's taken yet is against "the group".
+  const openMine = !!bet?.open && !bet?.taker_id;
+  const them = v ? (openMine ? bet?.group_name ?? 'your group' : nameFor(v.theirPhone, v.theirId)) : '';
   const first = them.split(' ')[0];
   const winner = v ? (v.iWon === true ? 'me' : v.iWon === false ? 'them' : null)
     : c && ['owed', 'paying', 'paid'].includes(c.status) ? (c.outcome === 'maker' ? 'me' : c.outcome === 'taker' ? 'them' : null) : null;
@@ -131,6 +140,7 @@ export default function BetPage() {
           <NavButton onColor={onColor} />
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
             {(bet?.visibility ?? c?.visibility) === 'private' ? <T v="mono" c={sub}>private</T> : null}
+            {(bet?.visibility ?? c?.visibility) === 'group' ? <T v="mono" c={sub}>{(bet?.group_name ?? c?.group_name ?? 'group').toLowerCase()} only</T> : null}
             <T v="mono" c={fg}>{label.toLowerCase()}</T>
           </View>
         </View>
@@ -142,7 +152,8 @@ export default function BetPage() {
             terms={bet.terms}
             secret={bet.visibility === 'private'}
             me={{ name: profile?.name ?? 'You', seed: session.phone, call: v.myCall, image: profile?.avatar_url }}
-            them={{ name: them, seed: v.theirPhone, call: v.theirCall, image: imageFor(v.theirPhone, v.theirId) }}
+            them={openMine ? { name: `Anyone in ${them}`, seed: bet.group_id ?? 'g', call: v.theirCall, image: null }
+              : { name: them, seed: v.theirPhone, call: v.theirCall, image: imageFor(v.theirPhone, v.theirId) }}
             stakes={v.myStake}
             theirStakes={v.even ? null : v.theirStake}
             // Odds are stored from the maker's side; the taker sees the other side of the same line.
@@ -150,10 +161,24 @@ export default function BetPage() {
             settleBy={bet.settle_by}
             settleLabel={bet.settle_label}
             pending={bet.status === 'offered' ? (v.iMade ? 'them' : 'me') : null}
-            invited={bet.status === 'offered' && v.iMade && !bet.taker_id}
+            invited={bet.status === 'offered' && v.iMade && !bet.taker_id && !bet.open}
             settledAt={bet.settled_at}
             shookAt={bet.accepted_at}
             winner={winner as 'me' | 'them' | null}
+            fg={fg}
+            sub={sub}
+          />
+        ) : c && takeable ? (
+          <Poster
+            terms={c.terms}
+            me={{ name: profile?.name ?? 'You', seed: session.phone, call: c.taker_call, image: profile?.avatar_url }}
+            them={{ name: c.maker.name, seed: c.maker.id, call: c.maker_call, image: c.maker.avatar_url }}
+            stakes={c.taker_stakes ?? c.stakes}
+            theirStakes={c.taker_stakes ? c.stakes : null}
+            line={flipLine(c.odds_line)}
+            settleBy={c.settle_by}
+            settleLabel={c.settle_label}
+            pending="me"
             fg={fg}
             sub={sub}
           />
@@ -178,7 +203,7 @@ export default function BetPage() {
         ) : null}
 
         {/* ---------- social ---------- */}
-        {c && (party || c.visibility === 'public') ? (
+        {c && (party || c.visibility !== 'private') ? (
           <View style={{ marginTop: 34, gap: 16 }}>
             {c.watcher_people.length ? (
               <View style={st.watchers}>
@@ -264,7 +289,22 @@ export default function BetPage() {
   );
 
   function spectatorDock() {
-    if (!c || c.visibility !== 'public') return null;
+    if (c && takeable) {
+      const maker = c.maker.name.split(' ')[0];
+      return (
+        <>
+          <ShakeToAccept
+            theirName={c.maker.name}
+            field={bg}
+            disabled={!!busy}
+            onAccept={() => run('take', () => api.takeOpenBet(c.id), () => setMoment({ title: 'It’s yours.', sub: `You took ${maker}’s bet. It’s on.`, color: t.live }))}
+          />
+          <T v="small" c={sub} center>First to shake takes it. Everyone else in {c.group_name ?? 'the group'} misses out.</T>
+          {err ? <T v="small" c={fg} center style={{ fontFamily: font.bold }}>{err}</T> : null}
+        </>
+      );
+    }
+    if (!c || c.visibility === 'private') return null;
     return (
       <Btn
         label={c.i_watch ? 'Watching' : 'Watch this bet'}
@@ -294,6 +334,21 @@ export default function BetPage() {
             onAccept={() => run('shake', () => api.respond(bet.id, true), () => setMoment({ title: 'It’s on.', sub: `You and ${first} shook on it.`, color: t.live }))}
           />
           <Btn label="Pass" kind="ghost" color={fg} loading={busy === 'decline'} onPress={() => run('decline', () => api.respond(bet.id, false))} />
+          {msg}
+        </>
+      );
+    }
+    if (s === 'offered' && v.iMade && openMine) {
+      return pulling ? (
+        <>
+          <T v="h2" c={fg} center>Take it down? Nobody in {them} will be able to take it.</T>
+          <Btn label="Take it down" kind="bad" loading={busy === 'pull'} onPress={() => run('pull', () => api.withdraw(bet.id))} />
+          <Btn label="Keep it up" kind="ghost" color={fg} onPress={() => setPulling(false)} />
+        </>
+      ) : (
+        <>
+          <T v="small" c={sub} center>Everyone in {them} got a ping. First to shake takes it · {timeLeft(bet.open_until)}.</T>
+          <Btn label="Take it down" kind="ghost" color={sub} onPress={() => setPulling(true)} />
           {msg}
         </>
       );

@@ -40,7 +40,8 @@ const BOARDS: Record<Board, {
   },
 };
 
-export function Leaderboard() {
+/** The friends board (you + who you follow), or one group's board when `groupId` is set. */
+export function Leaderboard({ groupId }: { groupId?: string } = {}) {
   const t = useTheme();
   const [board, setBoard] = useState<Board>('record');
   const [win, setWin] = useState<BoardWindow>('recent');
@@ -54,11 +55,11 @@ export function Leaderboard() {
     setErr('');
   }
   useEffect(() => {
-    api.leaderboard(win).then(setRows, (e) => {
+    api.leaderboard(win, groupId).then(setRows, (e) => {
       setErr((e as Error).message);
       setRows([]);
     });
-  }, [win]);
+  }, [win, groupId]);
 
   const cfg = BOARDS[board];
   const ranked = useMemo(() => (rows ?? []).filter(cfg.eligible).sort(cfg.sort), [rows, cfg]);
@@ -67,7 +68,7 @@ export function Leaderboard() {
   const hot = useMemo(() => (rows ?? []).filter((r) => r.streak >= 2).sort((a, b) => b.streak - a.streak)[0], [rows]);
   const friends = (rows?.length ?? 1) - 1;
 
-  if (rows && friends === 0) {
+  if (rows && friends === 0 && !groupId) {
     return (
       <View style={{ gap: 14, paddingTop: 20 }}>
         <T v="display">Your board is empty.</T>

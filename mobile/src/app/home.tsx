@@ -7,19 +7,21 @@ import { api } from '@/lib/api';
 import type { View as BetView } from '@/lib/bets';
 import { enablePush, pushStatus, type PushStatus } from '@/lib/push';
 import { font, radius, useTheme } from '@/lib/theme';
-import type { Card } from '@/lib/types';
+import type { Card, GroupSummary } from '@/lib/types';
 import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
 import { BetRow } from '@/components/BetRow';
 import { FeedRow } from '@/components/FeedRow';
 import { Leaderboard } from '@/components/Leaderboard';
-import { BoardIcon, FriendsIcon, HomeIcon, Plus, Search } from '@/components/icons';
+import { GroupRow } from '@/components/GroupRow';
+import { OpenBetRow } from '@/components/OpenBetRow';
+import { BoardIcon, FriendsIcon, GroupsIcon, HomeIcon, Plus, Search } from '@/components/icons';
 import { Avatar, Btn, Press, T } from '@/components/ui';
 
-type Tab = 'yours' | 'friends' | 'board';
-const TABS: Tab[] = ['yours', 'friends', 'board'];
-const TAB_LABEL: Record<Tab, string> = { yours: 'Home', friends: 'Friends', board: 'Board' };
-const TAB_ICON = { yours: HomeIcon, friends: FriendsIcon, board: BoardIcon } as const;
+type Tab = 'yours' | 'friends' | 'groups' | 'board';
+const TABS: Tab[] = ['yours', 'friends', 'groups', 'board'];
+const TAB_LABEL: Record<Tab, string> = { yours: 'Home', friends: 'Friends', groups: 'Groups', board: 'Board' };
+const TAB_ICON = { yours: HomeIcon, friends: FriendsIcon, groups: GroupsIcon, board: BoardIcon } as const;
 
 export default function Home() {
   const t = useTheme();
@@ -30,6 +32,14 @@ export default function Home() {
   const [pulling, setPulling] = useState(false);
   const [feed, setFeed] = useState<Card[] | null>(null);
   const [push, setPush] = useState<PushStatus>('unsupported');
+  // Groups: your groups (Groups tab), and open bets in them you could take (Home's "Up for grabs").
+  const [groups, setGroups] = useState<GroupSummary[] | null>(null);
+  const [grabs, setGrabs] = useState<Card[]>([]);
+  const loadGroups = useCallback(async () => {
+    const [g, o] = await Promise.all([api.myGroups().catch(() => null), api.openBets().catch(() => [])]);
+    if (g) setGroups(g);
+    setGrabs(o);
+  }, []);
   // Swipe between Home, Friends and Board: one horizontal pager, a vertical page per tab.
   const { width } = useWindowDimensions();
   const pager = useRef<ScrollView>(null);
@@ -50,7 +60,8 @@ export default function Home() {
     useCallback(() => {
       pushStatus().then(setPush).catch(() => {});
       if (tab === 'friends') loadFeed();
-    }, [tab, loadFeed]),
+      loadGroups();
+    }, [tab, loadFeed, loadGroups]),
   );
   useEffect(() => {
     if (tab === 'friends' && feed === null) api.feed().catch(() => []).then(setFeed);
@@ -83,7 +94,7 @@ export default function Home() {
 
   const onRefresh = async () => {
     setPulling(true);
-    await Promise.all([refresh(), tab === 'friends' ? loadFeed() : null]);
+    await Promise.all([refresh(), tab === 'friends' ? loadFeed() : null, loadGroups()]);
     setPulling(false);
   };
 
@@ -145,6 +156,15 @@ export default function Home() {
                   <>
                     <TheTab owed={g.owedToMe} owe={g.iOwe} w={g.w} l={g.l} live={g.live.length} risk={g.risk} toWin={g.toWin} nameFor={nameFor} />
                     <Section title="Your move" accent={t.brand} items={g.yourMove} />
+                    {grabs.length ? (
+                      <View>
+                        <View style={st.grabsHead}>
+                          <T v="h1" c={t.brand}>Up for grabs</T>
+                          <T v="mono" c={t.ink3}>first to shake takes it</T>
+                        </View>
+                        {grabs.map((c, i) => <OpenBetRow key={c.id} c={c} first={i === 0} />)}
+                      </View>
+                    ) : null}
                     <Section title="Collect" items={g.collect} />
                     <Section title="Live" items={g.live} />
                     <Section title="Waiting on them" items={g.waiting} />
@@ -154,6 +174,8 @@ export default function Home() {
               </>
             ) : k === 'board' ? (
               <Leaderboard />
+            ) : k === 'groups' ? (
+              <GroupsPage groups={groups} />
             ) : feed === null ? (
               <T v="mono" c={t.ink3}>loading…</T>
             ) : feed.length === 0 ? (
@@ -181,6 +203,27 @@ export default function Home() {
           <Text style={st.fabText}>Make a bet</Text>
         </Press>
       </View>
+    </View>
+  );
+}
+
+/** The Groups tab: your groups, busiest first, and a way to start one. */
+function GroupsPage({ groups }: { groups: GroupSummary[] | null }) {
+  const t = useTheme();
+  if (groups === null) return <T v="mono" c={t.ink3}>loading…</T>;
+  return (
+    <View style={{ gap: 14 }}>
+      <View style={st.groupsHead}>
+        <T v="display">Groups</T>
+        <Btn label="New group" kind="ink" onPress={() => router.push('/groups/new')} />
+      </View>
+      {groups.length === 0 ? (
+        <View style={{ gap: 10 }}>
+          <T v="body" c={t.ink2}>Make a group for the people you always bet with. Bets in a group are only for the group, and you can throw a bet out to everyone: first to shake takes it.</T>
+        </View>
+      ) : (
+        <View>{groups.map((g, i) => <GroupRow key={g.id} g={g} first={i === 0} />)}</View>
+      )}
     </View>
   );
 }
@@ -244,6 +287,8 @@ function Empty() {
 }
 
 const st = StyleSheet.create({
+  grabsHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
+  groupsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   bar: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 10 },
   tabs: { flexDirection: 'row', gap: 20, alignItems: 'center' },
   tabBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44 },

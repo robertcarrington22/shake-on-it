@@ -2,7 +2,7 @@
 // A small social world: friends on the app bet each other in public, talk trash, and answer your bets
 // a few seconds later (with local notifications) so every flow can be felt in Expo Go.
 import type { Api, Session } from './api';
-import type { Bet as PublicBet, BetDetail, BetEvent, Card, Comment, LeaderRow, Match, NewBet, Outcome, PersonLite, Profile, UserProfile } from './types';
+import type { Bet as PublicBet, BetDetail, BetEvent, Card, Comment, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, Outcome, PersonLite, Profile, UserProfile } from './types';
 import { cashAmount } from './venmo';
 import { localPush } from './localPush';
 import { owedOf } from './bets';
@@ -11,7 +11,7 @@ import { owedOf } from './bets';
 type Bet = Omit<PublicBet, 'their_phone'> & { maker_phone: string; taker_phone: string; taker_phone_entered: boolean };
 function safe(b: Bet): PublicBet {
   const { maker_phone: _m, taker_phone, taker_phone_entered, ...rest } = b;
-  return { ...rest, their_phone: b.maker_id === 'me' && taker_phone_entered ? taker_phone : null };
+  return { ...rest, group_name: groupOf(b.group_id)?.name ?? null, their_phone: b.maker_id === 'me' && taker_phone_entered && taker_phone ? taker_phone : null };
 }
 
 type Person = Profile & { phone: string };
@@ -52,6 +52,12 @@ let me: Profile | null = null;
 let bets: Bet[] = [];
 let events: BetEvent[] = [];
 let comments: Record<string, Comment[]> = {};
+// Groups: members by id (you are 'me'); `invited` holds names of contacts who aren't on the app yet.
+type Group = { id: string; name: string; owner: string; members: Set<string>; muted: boolean; invited: string[]; created_at: string };
+let groups: Group[] = [];
+const groupOf = (id: string | null | undefined) => groups.find((g) => g.id === id);
+const inGroup = (id: string | null | undefined, who = 'me') => !!groupOf(id)?.members.has(who);
+const isUpForGrabs = (b: Bet) => !!b.open && b.status === 'offered' && !b.taker_id && new Date(b.open_until ?? 0).getTime() > Date.now();
 // Safety: people you blocked, and comment ids you reported (hidden for you).
 const blocked = new Set<string>();
 const hidden = new Set<number>();
@@ -76,13 +82,15 @@ const lite = (id: string | null): PersonLite | null => {
   return p ? { id: p.id, name: p.name, avatar_url: p.avatar_url ?? null } : null;
 };
 const isParty = (b: Bet) => b.maker_id === 'me' || b.taker_id === 'me' || b.taker_phone === ME.phone;
-const canView = (b: Bet) => isParty(b) || (b.visibility === 'public' && ACCEPTED.includes(b.status));
+const canView = (b: Bet) => isParty(b) || (b.visibility === 'public' && ACCEPTED.includes(b.status))
+  || (b.visibility === 'group' && inGroup(b.group_id) && (ACCEPTED.includes(b.status) || isUpForGrabs(b)));
 
 function card(b: Bet): Card {
   return {
     id: b.id, terms: b.terms, maker_call: b.maker_call, taker_call: b.taker_call, stakes: b.stakes, taker_stakes: b.taker_stakes,
     status: b.status, outcome: b.outcome, visibility: b.visibility, settle_by: b.settle_by, settle_label: b.settle_label, odds_line: b.odds_line ?? null, accepted_at: b.accepted_at,
     settled_at: b.settled_at, created_at: b.created_at, updated_at: b.updated_at,
+    group_id: b.group_id ?? null, group_name: groupOf(b.group_id)?.name ?? null, open: !!b.open, open_until: b.open_until ?? null,
     maker: lite(b.maker_id)!, taker: lite(b.taker_id),
     watchers: watchers[b.id]?.size ?? 0, comments: comments[b.id]?.length ?? 0, i_watch: !!watchers[b.id]?.has('me'),
   };
@@ -211,6 +219,23 @@ function seed() {
   settled(jake, marcus, 'Jake eats three hot dogs in five minutes', '$10', 'maker', 9, 0);
   settled(clyde, marcus, 'Marcus makes a half-court shot in 10 tries', '$30', 'maker', 15, 2);
 
+  // ---- groups ----
+  const now = Date.now();
+  const uva: Group = { id: 'g_uva', name: 'UVA Group', owner: 'me', members: new Set(['me', jake.id, priya.id, marcus.id, clyde.id]), muted: false, invited: ['Dev Patel'], created_at: iso(20) };
+  const fantasy: Group = { id: 'g_fantasy', name: 'Fantasy League', owner: marcus.id, members: new Set(['me', marcus.id, sam.id, lena.id]), muted: false, invited: [], created_at: iso(40) };
+  groups = [uva, fantasy];
+  // Up for grabs right now: Jake threw one out to the UVA group.
+  add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: '', taker_name: 'Open bet', taker_phone_entered: false,
+    terms: 'Duke covers the spread on Saturday', maker_call: 'Duke covers', taker_call: 'Duke doesn’t cover',
+    stakes: '$10', taker_stakes: '$30', odds_line: '+300', stakes_kind: 'cash', visibility: 'group', group_id: uva.id,
+    open: true, open_until: new Date(now + 17 * 36e5).toISOString(), created_at: iso(0, 7), updated_at: iso(0, 7) }),
+    [[jake.id, 'offered', null, iso(0, 7)]]);
+  // Already taken; only the fantasy group can watch.
+  add(base({ maker_id: marcus.id, maker_phone: marcus.phone, taker_phone: sam.phone, taker_id: sam.id, taker_name: 'Sam Ortiz',
+    terms: 'Sam’s team finishes last in the league', maker_call: 'Dead last', taker_call: 'Not last', stakes: '$25', stakes_kind: 'cash',
+    status: 'live', visibility: 'group', group_id: fantasy.id, open: true, accepted_at: iso(2), created_at: iso(2, 5), updated_at: iso(2) }),
+    [[marcus.id, 'offered', null, iso(2, 5)], [sam.id, 'shook', null, iso(2)]]);
+
   // Friends follow each other and you.
   for (const a of EVERYONE) for (const b of EVERYONE) if (a.id !== b.id && Math.random() < 0.7) follows.add(`${a.id}>${b.id}`);
   for (const f of FRIENDS) follows.add(`${f.id}>me`);
@@ -315,7 +340,7 @@ export const demoApi: Api = {
     const b = base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: friend?.phone ?? n.takerPhone, taker_id: friend?.id ?? null,
       taker_name: n.takerName, terms: n.terms, maker_call: n.makerCall, taker_call: n.takerCall, stakes: n.stakes,
       taker_stakes: n.takerStakes && n.takerStakes !== n.stakes ? n.takerStakes : null,
-      stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel, odds_line: n.oddsLine ?? null, visibility: n.visibility,
+      stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel, odds_line: n.oddsLine ?? null, visibility: n.visibility, group_id: n.visibility === 'group' ? n.groupId ?? null : null,
       taker_phone_entered: !n.takerId || !!n.takerPhone });
     bets.push(b);
     log(b.id, 'me', 'offered');
@@ -433,11 +458,13 @@ export const demoApi: Api = {
     return 2;
   },
   // Mirrors the server's leaderboard(): you + people you follow, aggregates only, 5-wins-per-opponent cap (biggest first).
-  async leaderboard(window): Promise<LeaderRow[]> {
+  async leaderboard(window, groupId): Promise<LeaderRow[]> {
     const since = window === 'all' ? 0 : Date.now() - 30 * 864e5;
-    const pool = ['me', ...[...follows].filter((f) => f.startsWith('me>')).map((f) => f.slice(3))];
+    const g = groupOf(groupId);
+    const pool = g ? [...g.members] : ['me', ...[...follows].filter((f) => f.startsWith('me>')).map((f) => f.slice(3))];
     const decided = bets
       .filter((b) => ['owed', 'paying', 'paid'].includes(b.status) && (b.outcome === 'maker' || b.outcome === 'taker') && b.taker_id)
+      .filter((b) => !g || (g.members.has(b.maker_id) && g.members.has(b.taker_id!)))
       .map((b) => ({
         b,
         winner: (b.outcome === 'maker' ? b.maker_id : b.taker_id)!,
@@ -502,6 +529,123 @@ export const demoApi: Api = {
       emit();
       localPush(`${first(f)} on “${b.terms}”`, 'Replied to your trash talk', id);
     }, 3500);
+  },
+
+  async myGroups(): Promise<GroupSummary[]> {
+    return groups.filter((g) => g.members.has('me')).map((g) => {
+      const inIt = bets.filter((b) => b.group_id === g.id);
+      const summary: GroupSummary = {
+        id: g.id, name: g.name, role: g.owner === 'me' ? 'owner' : 'member', muted: g.muted, member_count: g.members.size,
+        members: [...g.members].slice(0, 6).map((id) => lite(id)!).filter(Boolean),
+        open_count: inIt.filter((b) => isUpForGrabs(b) && b.maker_id !== 'me' && !blocked.has(b.maker_id)).length,
+        last_at: [g.created_at, ...inIt.map((b) => b.updated_at)].sort().slice(-1)[0],
+      };
+      return summary;
+    }).sort((a, b) => Number(b.open_count > 0) - Number(a.open_count > 0) || b.last_at.localeCompare(a.last_at));
+  },
+  async groupView(id): Promise<GroupDetail | null> {
+    const g = groupOf(id);
+    if (!g || !g.members.has('me')) return null;
+    const inIt = bets.filter((b) => b.group_id === g.id && !blocked.has(b.maker_id));
+    const role = (m: string): 'owner' | 'member' => (m === g.owner ? 'owner' : 'member');
+    return {
+      id: g.id, name: g.name, role: role('me'), muted: g.muted, created_at: g.created_at,
+      members: [...g.members].filter((m) => !blocked.has(m)).map((m) => ({ ...lite(m)!, role: role(m) }))
+        .sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner')),
+      invited: [...g.invited],
+      open: inIt.filter(isUpForGrabs).sort((a, b) => (a.open_until ?? '').localeCompare(b.open_until ?? '')).map(card),
+      bets: inIt.filter((b) => ACCEPTED.includes(b.status) && canView(b)).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map(card),
+    };
+  },
+  async createGroup(name, people: GroupInvite[]) {
+    const g: Group = { id: 'g_' + uid(), name: name.trim(), owner: 'me', members: new Set(['me']), muted: false, invited: [], created_at: new Date().toISOString() };
+    groups.push(g);
+    await demoApi.addToGroup(g.id, people);
+    return g.id;
+  },
+  async addToGroup(id, people: GroupInvite[]) {
+    const g = groupOf(id);
+    if (!g) throw new Error('Group not found');
+    for (const p of people) {
+      const onApp = p.id ?? EVERYONE.find((e) => e.phone === p.phone)?.id;
+      if (onApp) { if (!blocked.has(onApp)) g.members.add(onApp); }
+      else if (!g.invited.includes(p.name)) g.invited.push(p.name);
+    }
+    emit();
+  },
+  async leaveGroup(id) {
+    const g = groupOf(id);
+    if (!g) return;
+    bets.forEach((b) => { if (b.group_id === id && b.maker_id === 'me' && isUpForGrabs(b)) b.status = 'withdrawn'; });
+    g.members.delete('me');
+    if (g.owner === 'me') g.owner = [...g.members][0] ?? '';
+    if (!g.members.size) groups = groups.filter((x) => x !== g);
+    emit();
+  },
+  async removeFromGroup(id, userId) {
+    const g = groupOf(id);
+    if (!g || g.owner !== 'me') throw new Error('Only the group’s owner can remove people');
+    g.members.delete(userId);
+    emit();
+  },
+  async renameGroup(id, name) {
+    const g = groupOf(id);
+    if (!g || g.owner !== 'me') throw new Error('Only the group’s owner can rename it');
+    g.name = name.trim();
+    emit();
+  },
+  async deleteGroup(id) {
+    const g = groupOf(id);
+    if (!g || g.owner !== 'me') throw new Error('Only the group’s owner can delete it');
+    bets.forEach((b) => {
+      if (b.group_id !== id) return;
+      if (isUpForGrabs(b)) b.status = 'withdrawn';
+      else if (b.visibility === 'group') b.visibility = 'private';
+    });
+    groups = groups.filter((x) => x !== g);
+    emit();
+  },
+  async muteGroup(id, muted) {
+    const g = groupOf(id);
+    if (g) g.muted = muted;
+    emit();
+  },
+  async openBets() {
+    return bets.filter((b) => isUpForGrabs(b) && b.maker_id !== 'me' && inGroup(b.group_id) && !blocked.has(b.maker_id))
+      .sort((a, b) => (a.open_until ?? '').localeCompare(b.open_until ?? '')).map(card);
+  },
+  async createOpenBet(n: NewOpenBet) {
+    const g = groupOf(n.groupId);
+    if (!g || !g.members.has('me')) throw new Error('Group not found');
+    const b = base({
+      maker_id: 'me', maker_phone: ME.phone, taker_phone: '', taker_name: 'Open bet', taker_phone_entered: false,
+      terms: n.terms.trim(), maker_call: n.makerCall.trim(), taker_call: n.takerCall.trim(), stakes: n.stakes.trim(),
+      taker_stakes: n.takerStakes?.trim() || null, stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel,
+      odds_line: n.oddsLine ?? null, visibility: 'group', group_id: g.id, open: true, open_until: new Date(Date.now() + 864e5).toISOString(),
+    });
+    bets.push(b);
+    log(b.id, 'me', 'offered');
+    emit();
+    // Someone in the group jumps on it a few seconds later.
+    const taker = EVERYONE.find((p) => g.members.has(p.id) && !blocked.has(p.id));
+    if (taker) later(() => {
+      if (!isUpForGrabs(b)) return;
+      Object.assign(b, { taker_id: taker.id, taker_phone: taker.phone, taker_name: taker.name, status: 'live', accepted_at: new Date().toISOString(), updated_at: new Date().toISOString() });
+      log(b.id, taker.id, 'shook');
+      emit();
+      localPush(`${first(taker)} took your bet`, `“${b.terms}”. It’s on.`, b.id);
+    }, 6000);
+    return safe(b);
+  },
+  async takeOpenBet(id) {
+    const b = bets.find((x) => x.id === id);
+    if (!b || !b.open || !inGroup(b.group_id)) throw new Error('Bet not found');
+    if (b.maker_id === 'me') throw new Error('You can’t take your own bet');
+    if (b.taker_id) throw new Error(`${first(profileOf(b.taker_id)!)} got there first`);
+    if (!isUpForGrabs(b)) throw new Error('This one isn’t open anymore');
+    Object.assign(b, { taker_id: 'me', taker_phone: ME.phone, taker_name: me?.name || 'You', status: 'live', accepted_at: new Date().toISOString() });
+    log(b.id, 'me', 'shook');
+    return patch(b, {});
   },
 
   async report(kind, target) {

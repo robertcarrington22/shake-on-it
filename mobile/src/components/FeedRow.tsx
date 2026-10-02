@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { ago, stakesLine } from '@/lib/bets';
+import { ago, stakesLine, timeLeft } from '@/lib/bets';
 import { useTheme } from '@/lib/theme';
 import type { Card } from '@/lib/types';
 import { Avatar, Press, T } from './ui';
@@ -11,6 +11,11 @@ const first = (n?: string) => (n ?? 'Someone').split(' ')[0];
 export function status(c: Card): { text: string; tone: 'live' | 'good' | 'muted' | 'brand' } {
   const m = first(c.maker.name), k = first(c.taker?.name);
   const winner = c.outcome === 'maker' ? m : c.outcome === 'taker' ? k : null;
+  if (c.open && !c.taker) {
+    return c.status === 'offered'
+      ? { text: `${m} threw it out · ${timeLeft(c.open_until)}`, tone: 'brand' }
+      : { text: `${m} threw it out · nobody took it`, tone: 'muted' };
+  }
   switch (c.status) {
     case 'live': return { text: `${m} vs ${k} · live`, tone: 'live' };
     case 'called': return { text: `${m} vs ${k} · result called`, tone: 'brand' };

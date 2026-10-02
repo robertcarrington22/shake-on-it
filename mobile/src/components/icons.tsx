@@ -27,6 +27,15 @@ export const FriendsIcon = ({ size = 26, color, on }: TabIcon) => (
     <Path d="M16 4.9a3.2 3.2 0 0 1 0 6.2M18 14.6c2.1.7 3.5 2.9 3.5 5.9" stroke={color} strokeWidth={2.4} strokeLinecap="round" />
   </Svg>
 );
+/** Three heads in a ring: a group, not just two friends. */
+export const GroupsIcon = ({ size = 26, color, on }: TabIcon) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx={12} cy={12} r={9.6} stroke={color} strokeWidth={2.2} />
+    <Circle cx={12} cy={7.4} r={2.1} fill={on ? color : 'none'} stroke={color} strokeWidth={2} />
+    <Circle cx={7.6} cy={14.4} r={2.1} fill={on ? color : 'none'} stroke={color} strokeWidth={2} />
+    <Circle cx={16.4} cy={14.4} r={2.1} fill={on ? color : 'none'} stroke={color} strokeWidth={2} />
+  </Svg>
+);
 export const BoardIcon = ({ size = 26, color, on }: TabIcon) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     {/* A podium: winner in the middle. */}

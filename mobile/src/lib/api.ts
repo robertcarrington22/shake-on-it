@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { demoApi } from './demo';
-import type { Bet, BetDetail, BetEvent, BoardWindow, Card, LeaderRow, Match, NewBet, Outcome, PersonLite, Profile, UserProfile, Visibility } from './types';
+import type { Bet, BetDetail, BetEvent, BoardWindow, Card, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, Outcome, PersonLite, Profile, UserProfile, Visibility } from './types';
 
 export type Session = { userId: string; phone: string } | null;
 
@@ -39,11 +39,27 @@ export interface Api {
   searchPeople(q: string): Promise<PersonLite[]>;
   myFollows(): Promise<string[]>;
   myReferrals(): Promise<number>;
-  leaderboard(window: BoardWindow): Promise<LeaderRow[]>;
+  leaderboard(window: BoardWindow, groupId?: string): Promise<LeaderRow[]>;
   setFollow(userId: string, on: boolean): Promise<void>;
   followMany(userIds: string[]): Promise<number>;
   setWatch(betId: string, on: boolean): Promise<void>;
   addComment(betId: string, body: string): Promise<void>;
+
+  /* Groups */
+  myGroups(): Promise<GroupSummary[]>;
+  groupView(id: string): Promise<GroupDetail | null>;
+  createGroup(name: string, people: GroupInvite[]): Promise<string>;
+  addToGroup(id: string, people: GroupInvite[]): Promise<void>;
+  leaveGroup(id: string): Promise<void>;
+  removeFromGroup(id: string, userId: string): Promise<void>;
+  renameGroup(id: string, name: string): Promise<void>;
+  deleteGroup(id: string): Promise<void>;
+  muteGroup(id: string, muted: boolean): Promise<void>;
+  /** Open bets in your groups you could take right now. */
+  openBets(): Promise<Card[]>;
+  createOpenBet(b: NewOpenBet): Promise<Bet>;
+  /** First to shake takes it; throws "X got there first" if someone beat you. */
+  takeOpenBet(betId: string): Promise<Bet>;
 
   /** Safety: report a comment/person/bet (hides a reported comment for you), block/unblock someone. */
   report(kind: 'comment' | 'user' | 'bet', target: string, reason?: string): Promise<void>;
@@ -151,11 +167,11 @@ const liveApi: Api = {
     const bet = b.takerId && !b.takerPhone
       ? await rpc<Bet>('create_bet_for_user', {
           p_taker: b.takerId, p_terms: b.terms, p_maker_call: b.makerCall, p_taker_call: b.takerCall, p_stakes: b.stakes,
-          p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_visibility: b.visibility, p_taker_stakes: b.takerStakes,
+          p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_visibility: b.visibility === 'group' ? 'private' : b.visibility, p_taker_stakes: b.takerStakes,
         })
       : await rpc<Bet>('create_bet', {
           p_taker_phone: b.takerPhone, p_taker_name: b.takerName, p_terms: b.terms, p_maker_call: b.makerCall,
-          p_taker_call: b.takerCall, p_stakes: b.stakes, p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_visibility: b.visibility,
+          p_taker_call: b.takerCall, p_stakes: b.stakes, p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_visibility: b.visibility === 'group' ? 'private' : b.visibility,
           p_taker_stakes: b.takerStakes,
         });
     let made = bet;
@@ -168,6 +184,11 @@ const liveApi: Api = {
     if (b.oddsLine) {
       await rpc<void>('set_odds_line', { p_bet: bet.id, p_line: b.oddsLine });
       made = { ...made, odds_line: b.oddsLine };
+    }
+    // A 1v1 only one group can watch.
+    if (b.visibility === 'group' && b.groupId) {
+      await rpc<void>('set_bet_group', { p_bet: bet.id, p_group: b.groupId });
+      made = { ...made, visibility: 'group', group_id: b.groupId };
     }
     return made;
   },
@@ -185,11 +206,27 @@ const liveApi: Api = {
   searchPeople: (q) => rpc<PersonLite[]>('search_people', { p_q: q }),
   myFollows: () => rpc<string[]>('my_follows'),
   myReferrals: () => rpc<number>('my_referrals'),
-  leaderboard: (window) => rpc<LeaderRow[]>('leaderboard', { p_window: window }),
+  leaderboard: (window, groupId) => rpc<LeaderRow[]>('leaderboard', { p_window: window, p_group: groupId ?? null }),
   setFollow: (id, on) => rpc<void>('set_follow', { p_user: id, p_on: on }),
   followMany: (ids) => rpc<number>('follow_many', { p_users: ids }),
   setWatch: (id, on) => rpc<void>('set_watch', { p_bet: id, p_on: on }),
   addComment: (id, body) => rpc<void>('add_comment', { p_bet: id, p_body: body }),
+
+  myGroups: () => rpc<GroupSummary[]>('my_groups'),
+  groupView: (id) => rpc<GroupDetail | null>('group_view', { p_group: id }),
+  createGroup: (name, people) => rpc<string>('create_group', { p_name: name, ...members(people) }),
+  addToGroup: (id, people) => rpc<void>('add_group_members', { p_group: id, ...members(people) }),
+  leaveGroup: (id) => rpc<void>('leave_group', { p_group: id }),
+  removeFromGroup: (id, userId) => rpc<void>('remove_group_member', { p_group: id, p_user: userId }),
+  renameGroup: (id, name) => rpc<void>('rename_group', { p_group: id, p_name: name }),
+  deleteGroup: (id) => rpc<void>('delete_group', { p_group: id }),
+  muteGroup: (id, muted) => rpc<void>('set_group_mute', { p_group: id, p_muted: muted }),
+  openBets: () => rpc<Card[]>('open_bets'),
+  createOpenBet: (b) => rpc<Bet>('create_open_bet', {
+    p_group: b.groupId, p_terms: b.terms, p_maker_call: b.makerCall, p_taker_call: b.takerCall, p_stakes: b.stakes,
+    p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_taker_stakes: b.takerStakes, p_settle_label: b.settleLabel, p_odds_line: b.oddsLine ?? null,
+  }),
+  takeOpenBet: (id) => rpc<Bet>('take_open_bet', { p_bet: id }),
 
   report: (kind, target, reason) => rpc<void>('report', { p_kind: kind, p_target: target, p_reason: reason ?? null }),
   block: (id) => rpc<void>('block_user', { p_user: id }),
@@ -208,5 +245,13 @@ const liveApi: Api = {
   registerPushToken: (token, platform) => rpc<void>('register_push_token', { p_token: token, p_platform: platform }),
   unregisterPushToken: (token) => rpc<void>('unregister_push_token', { p_token: token }),
 };
+
+/** Split people being added to a group into app users (by id) and contacts to invite (by number). */
+function members(people: GroupInvite[]) {
+  return {
+    p_members: people.filter((p) => p.id).map((p) => p.id),
+    p_invites: people.filter((p) => !p.id && p.phone).map((p) => ({ phone: p.phone, name: p.name })),
+  };
+}
 
 export const api: Api = process.env.EXPO_PUBLIC_DEMO === '1' ? demoApi : liveApi;
