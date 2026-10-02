@@ -79,9 +79,7 @@
       }
     },
     "owner": "robertcarrington",
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "exposdk:57.0.0",
     "updates": {
       "url": "https://u.expo.dev/96fcb593-c3cf-41df-90c5-329d2b866859"
     }
