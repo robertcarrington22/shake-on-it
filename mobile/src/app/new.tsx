@@ -65,6 +65,19 @@ const cleanAmount = (s: string) => {
   const w = whole.replace(/^0+(?=\d)/, '').slice(0, 6);
   return rest.length ? `${w || '0'}.${rest.join('').slice(0, 2)}` : w;
 };
+/**
+ * The odds ladder, sportsbook style (American odds) for YOUR side. +250: you're the long shot, risk 10 to win 25.
+ * -200: you're the favorite, risk 20 to win 10. EVEN (+100) is a straight bet.
+ */
+const LADDER = [-1000, -500, -400, -300, -250, -200, -175, -150, -130, -115, 100, 115, 130, 150, 175, 200, 250, 300, 400, 500, 750, 1000];
+const EVEN = LADDER.indexOf(100);
+const oddsLabel = (a: number) => (a === 100 ? 'EVEN' : a > 0 ? `+${a}` : `${a}`);
+/** How likely the line says your side is, 0 to 1. */
+const chance = (a: number) => (a > 0 ? 100 / (a + 100) : -a / (-a + 100));
+const feel = (p: number) => (p <= 0.2 ? 'long shot' : p <= 0.42 ? 'underdog' : p < 0.58 ? 'coin flip' : p < 0.8 ? 'favorite' : 'lock');
+/** What you win on `risk` at line `a`, rounded to cents. */
+const payout = (risk: number, a: number) => Math.round((a > 0 ? (risk * a) / 100 : (risk * 100) / -a) * 100) / 100;
+
 const dollars = (a: string) => {
   const n = Number(a);
   return a && n > 0 ? `$${Number.isInteger(n) ? n : n.toFixed(2)}` : '';
@@ -99,7 +112,7 @@ export default function NewBet() {
   const [kind, setKind] = useState<StakesKind>('other');
   const [money, setMoney] = useState(true); // stakes are a dollar amount, or a task you type
   const [amt, setAmt] = useState(''); // what I owe if I lose, in dollars (money mode)
-  const [theirAmt, setTheirAmt] = useState(''); // what they owe if they lose (money + odds)
+  const [line, setLine] = useState(EVEN); // index into LADDER: your side's odds (money + odds)
   const [when, setWhen] = useState<When>(WHENEVER);
   const [timing, setTiming] = useState(false); // timing choices open on the review screen
   const [described, setDescribed] = useState(''); // "after the Super Bowl"
@@ -110,8 +123,11 @@ export default function NewBet() {
   const termsRef = useRef<TextInput>(null);
 
   // What each side is on the hook for, as people read it: "$25" or "Loser buys dinner".
+  const odd = LADDER[line];
+  const win = payout(Number(amt) || 0, odd);
   const mineStake = money ? dollars(amt) : stakes.trim();
-  const theirStake = money ? dollars(theirAmt) : theirStakes.trim();
+  // With money and different odds, what they owe you is worked out from your stake and the line.
+  const theirStake = money ? dollars(odds ? String(win) : amt) : theirStakes.trim();
 
   const idx = ORDER.indexOf(step);
   const them = who?.name.split(' ')[0] ?? 'Them';
@@ -407,13 +423,28 @@ export default function NewBet() {
               )
             ) : (
               <View style={{ gap: 22 }}>
-                <T v="body" c={t.ink2}>
-                  When one side is a long shot. Like: if Miami wins it all you owe {them} $50, but if they don’t, {them} owes you $10.
-                </T>
                 {money ? (
                   <>
-                    <Field label={`if you lose, you owe ${them.toLowerCase()}`} value={amt ? `$${amt}` : ''} onChangeText={(v) => setAmt(cleanAmount(v))} placeholder="$50" keyboardType="decimal-pad" big />
-                    <Field label={`if ${them.toLowerCase()} loses, they owe you`} value={theirAmt ? `$${theirAmt}` : ''} onChangeText={(v) => setTheirAmt(cleanAmount(v))} placeholder="$10" keyboardType="decimal-pad" big />
+                    <Field label="you risk" value={amt ? `$${amt}` : ''} onChangeText={(v) => setAmt(cleanAmount(v))} placeholder="$10" keyboardType="decimal-pad" big accessibilityLabel="Amount you risk" />
+                    {/* Make the odds: step toward long shot (+) or favorite (-) depending on how likely your side is. */}
+                    <View style={{ gap: 10 }}>
+                      <T v="mono" c={t.ink2}>your odds</T>
+                      <View style={st.oddsRow}>
+                        <Press onPress={() => setLine((i) => Math.max(0, i - 1))} disabled={line === 0}
+                          style={[st.step, { borderColor: t.line, opacity: line === 0 ? 0.35 : 1 }]} accessibilityLabel="More likely: shorter odds">
+                          <Text style={[st.stepText, { color: t.ink }]}>−</Text>
+                        </Press>
+                        <View style={{ flex: 1, alignItems: 'center' }}>
+                          <Text style={[st.oddsNum, { color: odd === 100 ? t.ink : t.brand }]}>{oddsLabel(odd)}</Text>
+                          <T v="mono" c={t.ink2}>{Math.round(chance(odd) * 100)}% · {feel(chance(odd))}</T>
+                        </View>
+                        <Press onPress={() => setLine((i) => Math.min(LADDER.length - 1, i + 1))} disabled={line === LADDER.length - 1}
+                          style={[st.step, { borderColor: t.line, opacity: line === LADDER.length - 1 ? 0.35 : 1 }]} accessibilityLabel="Less likely: longer odds">
+                          <Text style={[st.stepText, { color: t.ink }]}>+</Text>
+                        </Press>
+                      </View>
+                      <T v="small" c={t.ink2} center>Long shot? Tap +. Sure thing? Tap −.</T>
+                    </View>
                   </>
                 ) : (
                   <>
@@ -422,7 +453,14 @@ export default function NewBet() {
                   </>
                 )}
                 {mineStake && theirStake ? (
-                  <T v="mono" c={t.brand}>{money ? `you risk ${mineStake} to win ${theirStake}` : `you: ${mineStake.toLowerCase()} · ${them.toLowerCase()}: ${theirStake.toLowerCase()}`}</T>
+                  money ? (
+                    <View style={{ gap: 4 }}>
+                      <T v="bodyStrong" c={t.brand}>You risk {mineStake} to win {theirStake}</T>
+                      <T v="mono" c={t.ink2}>{them.toLowerCase()} risks {theirStake} to win {mineStake}</T>
+                    </View>
+                  ) : (
+                    <T v="mono" c={t.brand}>you: {mineStake.toLowerCase()} · {them.toLowerCase()}: {theirStake.toLowerCase()}</T>
+                  )
                 ) : null}
               </View>
             )}
@@ -563,6 +601,10 @@ const st = StyleSheet.create({
   progress: { flex: 1, flexDirection: 'row', gap: 4 },
   pseg: { flex: 1, height: 4, borderRadius: 2 },
   terms: { fontFamily: font.black, fontSize: 36, lineHeight: 38, letterSpacing: -1.6, minHeight: 120, textAlignVertical: 'top', padding: 0 },
+  oddsRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  step: { width: 56, height: 56, borderRadius: 28, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  stepText: { fontFamily: font.black, fontSize: 30, lineHeight: 34 },
+  oddsNum: { fontFamily: font.black, fontSize: 48, lineHeight: 52, letterSpacing: -2 },
   chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 },
   side: { fontFamily: font.heavy, fontSize: 16, letterSpacing: -0.3 },
