@@ -248,17 +248,20 @@ export default function GroupPage() {
             </View>
           ) : null}
 
-          <View style={{ marginTop: 22 }}>
-            <View style={st.head}>
-              <T v="h1" c={g.open.length ? t.brand : t.ink}>Up for grabs</T>
-              <T v="mono" c={t.ink3}>first to shake takes it</T>
+          {/* Sections only show when there's something in them. */}
+          {!g.open.length && !g.bets.length && !(FEATURES.pools && pools.length) ? (
+            <T v="body" c={t.ink2} style={{ marginTop: 22 }}>Nothing going on yet. Throw out a bet and everyone in here gets a ping.</T>
+          ) : null}
+
+          {g.open.length ? (
+            <View style={{ marginTop: 22 }}>
+              <View style={st.head}>
+                <T v="h1" c={t.brand}>Up for grabs</T>
+                <T v="mono" c={t.ink3}>first to shake takes it</T>
+              </View>
+              {g.open.map((c, i) => (c.maker.id === me ? <FeedRow key={c.id} c={c} first={i === 0} /> : <OpenBetRow key={c.id} c={c} first={i === 0} showGroup={false} />))}
             </View>
-            {g.open.length ? (
-              g.open.map((c, i) => (c.maker.id === me ? <FeedRow key={c.id} c={c} first={i === 0} /> : <OpenBetRow key={c.id} c={c} first={i === 0} showGroup={false} />))
-            ) : (
-              <T v="body" c={t.ink2} style={{ marginTop: 8 }}>Nothing open. Throw one out and everyone in here gets a ping.</T>
-            )}
-          </View>
+          ) : null}
 
           {FEATURES.pools ? <View style={{ marginTop: 28 }}>
             <View style={st.head}>
@@ -272,14 +275,12 @@ export default function GroupPage() {
             )}
           </View> : null}
 
-          <View style={{ marginTop: 28 }}>
-            <T v="h1">Bets</T>
-            {g.bets.length ? (
-              g.bets.map((c, i) => <FeedRow key={c.id} c={c} first={i === 0} />)
-            ) : (
-              <T v="body" c={t.ink2} style={{ marginTop: 8 }}>No bets yet. Bets you make in here only this group can see.</T>
-            )}
-          </View>
+          {g.bets.length ? (
+            <View style={{ marginTop: 28 }}>
+              <T v="h1">Bets</T>
+              {g.bets.map((c, i) => <FeedRow key={c.id} c={c} first={i === 0} />)}
+            </View>
+          ) : null}
         </>
       ) : section === 'chat' ? (
         <View style={{ marginTop: 18, gap: 4 }}>

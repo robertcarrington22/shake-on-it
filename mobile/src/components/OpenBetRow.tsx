@@ -4,6 +4,7 @@ import { asMoney, timeLeft } from '@/lib/bets';
 import { font, useTheme } from '@/lib/theme';
 import type { Card } from '@/lib/types';
 import { Avatar, Press, T } from './ui';
+import { GroupsIcon } from './icons';
 
 /**
  * An open bet someone threw out to one of your groups, from the side you'd take:
@@ -24,9 +25,14 @@ export function OpenBetRow({ c, first, showGroup = true }: { c: Card; first?: bo
     >
       <Avatar name={c.maker.name} seed={c.maker.id} image={c.maker.avatar_url} size={42} />
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <T v="bodyStrong" c={t.brand} lines={1}>
-          {showGroup && c.group_name ? `${c.group_name} · ` : ''}{maker} threw out
-        </T>
+        {showGroup && c.group_name ? (
+          // Which group it's in, at a glance.
+          <View style={[st.tag, { backgroundColor: t.brand + '1A' }]}>
+            <GroupsIcon color={t.brand} size={14} on />
+            <T v="mono" c={t.brand} lines={1} style={{ fontFamily: font.bold }}>{c.group_name}</T>
+          </View>
+        ) : null}
+        <T v="bodyStrong" c={t.brand} lines={1}>{maker} threw out</T>
         <T v="betSm" lines={3}>{c.terms}</T>
         <T v="mono" c={t.ink3} lines={1}>
           {(c.max_takers ?? 1) > 1 ? `${(c.max_takers ?? 1) - (c.taken_count ?? 0)} of ${c.max_takers} spots left · ` : ''}{money.toLowerCase()}{c.odds_line ? ` · ${c.odds_line.startsWith('+') ? '-' : '+'}${c.odds_line.slice(1)}` : ''} · {timeLeft(c.open_until)}
@@ -48,4 +54,5 @@ export function OpenBetRow({ c, first, showGroup = true }: { c: Card; first?: bo
 const st = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, paddingVertical: 16, alignItems: 'center' },
   take: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, maxWidth: '100%' },
 });

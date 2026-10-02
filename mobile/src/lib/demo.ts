@@ -6,6 +6,7 @@ import type { Balance, GroupInviteIn, ModReport, Season, SeasonLength, Bet as Pu
 import { cashAmount } from './venmo';
 import { localPush } from './localPush';
 import { owedOf } from './bets';
+import { FEATURES } from './features';
 
 // Internally the demo keeps both numbers (like the database does); the app only ever gets `safe()` copies.
 type Bet = Omit<PublicBet, 'their_phone'> & { maker_phone: string; taker_phone: string; taker_phone_entered: boolean };
@@ -627,7 +628,7 @@ export const demoApi: Api = {
         id: g.id, name: g.name, role: g.owner === 'me' ? 'owner' : 'member', muted: g.muted, member_count: g.members.size,
         members: [...g.members].slice(0, 6).map((id) => lite(id)!).filter(Boolean),
         open_count: inIt.filter((b) => isUpForGrabs(b) && b.maker_id !== 'me' && !iTook(b) && !blocked.has(b.maker_id)).length
-          + pools.filter((p) => p.group_id === g.id && poolOpen(p) && !p.picks.has('me')).length,
+          + (FEATURES.pools ? pools.filter((p) => p.group_id === g.id && poolOpen(p) && !p.picks.has('me')).length : 0),
         last_at: [g.created_at, ...inIt.map((b) => b.updated_at)].sort().slice(-1)[0],
       };
       return summary;

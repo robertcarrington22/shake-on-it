@@ -183,7 +183,7 @@ export default function Home() {
             ) : k === 'board' ? (
               <Leaderboard />
             ) : k === 'groups' ? (
-              <GroupsPage groups={groups} invites={invites} onAnswer={async (id, join) => {
+              <GroupsPage groups={groups} grabs={grabs} invites={invites} onAnswer={async (id, join) => {
                 await api.respondGroupInvite(id, join).catch(() => {});
                 await loadGroups();
                 if (join) router.push({ pathname: '/groups/[id]', params: { id } });
@@ -220,8 +220,8 @@ export default function Home() {
 }
 
 /** The Groups tab: your groups, busiest first, and a way to start one. */
-function GroupsPage({ groups, invites, onAnswer }: {
-  groups: GroupSummary[] | null; invites: GroupInviteIn[]; onAnswer: (groupId: string, join: boolean) => void;
+function GroupsPage({ groups, grabs, invites, onAnswer }: {
+  groups: GroupSummary[] | null; grabs: Card[]; invites: GroupInviteIn[]; onAnswer: (groupId: string, join: boolean) => void;
 }) {
   const t = useTheme();
   if (groups === null) return <T v="mono" c={t.ink3}>loading…</T>;
@@ -252,7 +252,22 @@ function GroupsPage({ groups, invites, onAnswer }: {
           <T v="body" c={t.ink2}>Make a group for the people you always bet with. Bets in a group are only for the group, and you can throw a bet out to everyone: first to shake takes it.</T>
         </View>
       ) : (
-        <View>{groups.map((g, i) => <GroupRow key={g.id} g={g} first={i === 0} />)}</View>
+        <View>
+          {groups.map((g, i) => {
+            const open = grabs.filter((c) => c.group_id === g.id);
+            return (
+              <View key={g.id}>
+                <GroupRow g={g} first={i === 0} />
+                {open.length ? (
+                  // What's up for grabs in this group, right under it.
+                  <View style={[st.groupGrabs, { borderLeftColor: t.brand }]}>
+                    {open.map((c, j) => <OpenBetRow key={c.id} c={c} first={j === 0} showGroup={false} />)}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
       )}
     </View>
   );
@@ -315,6 +330,7 @@ function Empty() {
 }
 
 const st = StyleSheet.create({
+  groupGrabs: { borderLeftWidth: 3, paddingLeft: 12, marginBottom: 8 },
   invite: { borderWidth: 2, borderRadius: radius.md, padding: 16, gap: 4 },
   grabsHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   groupsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
