@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { demoApi } from './demo';
-import type { Bet, BetDetail, BetEvent, BoardWindow, Card, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, Outcome, PersonLite, Profile, UserProfile, Visibility } from './types';
+import type { Balance, Bet, BetDetail, BetEvent, BoardWindow, Card, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDetail, Profile, UserProfile, Visibility } from './types';
 
 export type Session = { userId: string; phone: string } | null;
 
@@ -60,6 +60,20 @@ export interface Api {
   createOpenBet(b: NewOpenBet): Promise<Bet>;
   /** First to shake takes it; throws "X got there first" if someone beat you. */
   takeOpenBet(betId: string): Promise<Bet>;
+  /** Pools: everyone in a group picks; the creator calls it; 24h to dispute; then losers pay winners. */
+  createPool(p: NewPool): Promise<string>;
+  pick(poolId: string, idx: number): Promise<void>;
+  lockPool(poolId: string): Promise<void>;
+  callPool(poolId: string, idx: number | null): Promise<void>;
+  disputePool(poolId: string): Promise<void>;
+  poolView(poolId: string): Promise<PoolDetail | null>;
+  groupPools(groupId: string): Promise<Pool[]>;
+  /** Pools in your groups still waiting on your pick. */
+  myOpenPools(): Promise<Pool[]>;
+  markPoolPaid(debtId: number): Promise<void>;
+  confirmPoolPaid(debtId: number): Promise<void>;
+  /** What's still owed between you and each person in a group. */
+  groupBalances(groupId: string): Promise<Balance[]>;
 
   /** Safety: report a comment/person/bet (hides a reported comment for you), block/unblock someone. */
   report(kind: 'comment' | 'user' | 'bet', target: string, reason?: string): Promise<void>;
@@ -225,8 +239,23 @@ const liveApi: Api = {
   createOpenBet: (b) => rpc<Bet>('create_open_bet', {
     p_group: b.groupId, p_terms: b.terms, p_maker_call: b.makerCall, p_taker_call: b.takerCall, p_stakes: b.stakes,
     p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_taker_stakes: b.takerStakes, p_settle_label: b.settleLabel, p_odds_line: b.oddsLine ?? null,
+    p_max_takers: b.maxTakers ?? 1,
   }),
   takeOpenBet: (id) => rpc<Bet>('take_open_bet', { p_bet: id }),
+  createPool: (p) => rpc<string>('create_pool', {
+    p_group: p.groupId, p_kind: p.kind, p_question: p.question, p_options: p.options, p_line: p.line,
+    p_stake: p.stake, p_stakes_kind: p.stakesKind, p_lock_at: p.lockAt,
+  }),
+  pick: (id, idx) => rpc<void>('pick', { p_pool: id, p_idx: idx }),
+  lockPool: (id) => rpc<void>('lock_pool', { p_pool: id }),
+  callPool: (id, idx) => rpc<void>('call_pool', { p_pool: id, p_idx: idx }),
+  disputePool: (id) => rpc<void>('dispute_pool', { p_pool: id }),
+  poolView: (id) => rpc<PoolDetail | null>('pool_view', { p_pool: id }),
+  groupPools: (id) => rpc<Pool[]>('group_pools', { p_group: id }),
+  myOpenPools: () => rpc<Pool[]>('my_open_pools'),
+  markPoolPaid: (id) => rpc<void>('mark_pool_paid', { p_debt: id }),
+  confirmPoolPaid: (id) => rpc<void>('confirm_pool_paid', { p_debt: id }),
+  groupBalances: (id) => rpc<Balance[]>('group_balances', { p_group: id }),
 
   report: (kind, target, reason) => rpc<void>('report', { p_kind: kind, p_target: target, p_reason: reason ?? null }),
   block: (id) => rpc<void>('block_user', { p_user: id }),

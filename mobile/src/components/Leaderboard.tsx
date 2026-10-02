@@ -20,7 +20,6 @@ const BOARDS: Record<Board, {
   sort: (a: LeaderRow, b: LeaderRow) => number;
   value: (r: LeaderRow) => string;
   sub: (r: LeaderRow) => string;
-  offBoard: (r: LeaderRow) => string;
 }> = {
   record: {
     label: 'Record',
@@ -28,7 +27,6 @@ const BOARDS: Record<Board, {
     sort: (a, b) => b.wins - a.wins || b.streak - a.streak,
     value: (r) => `${r.wins}`,
     sub: (r) => `${r.wins === 1 ? 'win' : 'wins'}${r.streak >= 2 ? ` · ${r.streak} in a row` : ''}`,
-    offBoard: () => 'Win a bet to get on the board.',
   },
   pays: {
     label: 'Pays up',
@@ -36,7 +34,6 @@ const BOARDS: Record<Board, {
     sort: (a, b) => (a.avg_days ?? 99) - (b.avg_days ?? 99) || b.paid - a.paid,
     value: (r) => (r.avg_days !== null && r.avg_days < 0.5 ? 'Same day' : `${r.avg_days}d`),
     sub: (r) => `${r.paid} paid · avg time to pay`,
-    offBoard: (r) => (r.debts === 0 ? 'Never owed anyone. Keep it that way.' : 'Pay off a bet to get on the board.'),
   },
 };
 
@@ -63,7 +60,6 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
 
   const cfg = BOARDS[board];
   const ranked = useMemo(() => (rows ?? []).filter(cfg.eligible).sort(cfg.sort), [rows, cfg]);
-  const me = rows?.find((r) => r.me);
   const myRank = ranked.findIndex((r) => r.me) + 1;
   const hot = useMemo(() => (rows ?? []).filter((r) => r.streak >= 2).sort((a, b) => b.streak - a.streak)[0], [rows]);
   const friends = (rows?.length ?? 1) - 1;
@@ -81,9 +77,12 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
   return (
     <View style={{ gap: 22 }}>
       <View style={{ gap: 8 }}>
-        <Text style={[st.headline, { color: t.ink }]}>
-          {!rows ? ' ' : myRank ? <>You’re <Text style={{ color: t.brand }}>#{myRank}</Text> of {ranked.length}.</> : me ? cfg.offBoard(me) : ''}
-        </Text>
+        {/* Only a headline when you're on the board; no "win a bet to get on it" nag. */}
+        {myRank ? (
+          <Text style={[st.headline, { color: t.ink }]}>
+            You’re <Text style={{ color: t.brand }}>#{myRank}</Text> of {ranked.length}.
+          </Text>
+        ) : null}
         {hot ? (
           <T v="mono" c={t.brand}>hot streak: {hot.me ? 'you' : hot.name.split(' ')[0]}, {hot.streak} wins in a row</T>
         ) : null}

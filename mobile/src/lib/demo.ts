@@ -2,7 +2,7 @@
 // A small social world: friends on the app bet each other in public, talk trash, and answer your bets
 // a few seconds later (with local notifications) so every flow can be felt in Expo Go.
 import type { Api, Session } from './api';
-import type { Bet as PublicBet, BetDetail, BetEvent, Card, Comment, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, Outcome, PersonLite, Profile, UserProfile } from './types';
+import type { Balance, Bet as PublicBet, BetDetail, BetEvent, Card, Comment, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDebt, PoolDetail, PoolKind, PoolStatus, Profile, StakesKind, UserProfile } from './types';
 import { cashAmount } from './venmo';
 import { localPush } from './localPush';
 import { owedOf } from './bets';
@@ -11,7 +11,7 @@ import { owedOf } from './bets';
 type Bet = Omit<PublicBet, 'their_phone'> & { maker_phone: string; taker_phone: string; taker_phone_entered: boolean };
 function safe(b: Bet): PublicBet {
   const { maker_phone: _m, taker_phone, taker_phone_entered, ...rest } = b;
-  return { ...rest, group_name: groupOf(b.group_id)?.name ?? null, their_phone: b.maker_id === 'me' && taker_phone_entered && taker_phone ? taker_phone : null };
+  return { ...rest, group_name: groupOf(b.group_id)?.name ?? null, taken_count: b.open ? takenCount(b) : 0, their_phone: b.maker_id === 'me' && taker_phone_entered && taker_phone ? taker_phone : null };
 }
 
 type Person = Profile & { phone: string };
@@ -58,6 +58,52 @@ let groups: Group[] = [];
 const groupOf = (id: string | null | undefined) => groups.find((g) => g.id === id);
 const inGroup = (id: string | null | undefined, who = 'me') => !!groupOf(id)?.members.has(who);
 const isUpForGrabs = (b: Bet) => !!b.open && b.status === 'offered' && !b.taker_id && new Date(b.open_until ?? 0).getTime() > Date.now();
+// Open bets with several spots: extra takers get copies pointing back with parent_id.
+const takenCount = (b: Bet) => bets.filter((c) => c.parent_id === b.id).length + (b.taker_id ? 1 : 0);
+const iTook = (b: Bet) => b.taker_id === 'me' || bets.some((c) => c.parent_id === b.id && c.taker_id === 'me');
+
+// Pools: everyone in a group picks.
+type DemoDebt = Omit<PoolDebt, 'from' | 'to' | 'to_venmo'> & { from: string; to: string | null };
+type DemoPool = {
+  id: string; group_id: string; creator: string; kind: PoolKind; question: string; line: number | null; stake: string; stakes_kind: StakesKind;
+  lock_at: string | null; status: PoolStatus; winning_idx: number | null; called_at: string | null; settled_at: string | null; created_at: string;
+  labels: string[]; picks: Map<string, number>; debts: DemoDebt[];
+};
+let pools: DemoPool[] = [];
+let debtId = 1;
+const poolOf = (id: string) => pools.find((p) => p.id === id);
+const poolOpen = (p: DemoPool) => p.status === 'open' && (!p.lock_at || new Date(p.lock_at).getTime() > Date.now());
+function poolCard(p: DemoPool): Pool {
+  return {
+    id: p.id, group_id: p.group_id, group_name: groupOf(p.group_id)?.name ?? null, creator: lite(p.creator), kind: p.kind, question: p.question,
+    line: p.line, stake: p.stake, stakes_kind: p.stakes_kind, lock_at: p.lock_at, status: p.status === 'open' && !poolOpen(p) ? 'locked' : p.status,
+    winning_idx: p.winning_idx, called_at: p.called_at, settled_at: p.settled_at, created_at: p.created_at,
+    options: p.labels.map((label, idx) => ({ idx, label, count: [...p.picks.values()].filter((v) => v === idx).length })),
+    picks: p.picks.size, my_pick: p.picks.get('me') ?? null,
+  };
+}
+/** Losers each owe the stake; with money it's split across winners in as few payments as possible. */
+function settlePool(p: DemoPool) {
+  if (p.status !== 'called') return;
+  const winners = [...p.picks].filter(([, i]) => i === p.winning_idx).map(([u]) => u);
+  const losers = [...p.picks].filter(([, i]) => i !== p.winning_idx).map(([u]) => u);
+  if (p.winning_idx === null || !winners.length || !losers.length) { Object.assign(p, { status: 'void', settled_at: new Date().toISOString() }); return; }
+  const s = cashAmount(p.stake.startsWith('$') ? p.stake : `$${p.stake}`);
+  if (s === null) {
+    losers.forEach((l) => p.debts.push({ id: debtId++, from: l, to: null, amount: null, paid_at: null, confirmed_at: null }));
+  } else {
+    const per = Math.round((s * losers.length / winners.length) * 100) / 100;
+    let li = 0, wi = 0, lrem = s, wrem = per;
+    while (li < losers.length && wi < winners.length) {
+      const amt = Math.min(lrem, wrem);
+      if (amt >= 0.01) p.debts.push({ id: debtId++, from: losers[li], to: winners[wi], amount: Math.round(amt * 100) / 100, paid_at: null, confirmed_at: null });
+      lrem -= amt; wrem -= amt;
+      if (lrem < 0.01) { li++; lrem = s; }
+      if (wrem < 0.01) { wi++; wrem = per; }
+    }
+  }
+  Object.assign(p, { status: 'settled', settled_at: new Date().toISOString() });
+}
 // Safety: people you blocked, and comment ids you reported (hidden for you).
 const blocked = new Set<string>();
 const hidden = new Set<number>();
@@ -91,6 +137,7 @@ function card(b: Bet): Card {
     status: b.status, outcome: b.outcome, visibility: b.visibility, settle_by: b.settle_by, settle_label: b.settle_label, odds_line: b.odds_line ?? null, accepted_at: b.accepted_at,
     settled_at: b.settled_at, created_at: b.created_at, updated_at: b.updated_at,
     group_id: b.group_id ?? null, group_name: groupOf(b.group_id)?.name ?? null, open: !!b.open, open_until: b.open_until ?? null,
+    max_takers: b.max_takers ?? 1, taken_count: b.open ? takenCount(b) : 0, i_took: iTook(b), parent_id: b.parent_id ?? null,
     maker: lite(b.maker_id)!, taker: lite(b.taker_id),
     watchers: watchers[b.id]?.size ?? 0, comments: comments[b.id]?.length ?? 0, i_watch: !!watchers[b.id]?.has('me'),
   };
@@ -235,6 +282,21 @@ function seed() {
     terms: 'Sam’s team finishes last in the league', maker_call: 'Dead last', taker_call: 'Not last', stakes: '$25', stakes_kind: 'cash',
     status: 'live', visibility: 'group', group_id: fantasy.id, open: true, accepted_at: iso(2), created_at: iso(2, 5), updated_at: iso(2) }),
     [[marcus.id, 'offered', null, iso(2, 5)], [sam.id, 'shook', null, iso(2)]]);
+
+  // A pick'em waiting on your pick, and a settled over/under where Sam still owes you.
+  pools = [{
+    id: 'p_uva', group_id: uva.id, creator: jake.id, kind: 'pickem', question: 'Who wins UVA vs Duke on Saturday?', line: null,
+    stake: '$10', stakes_kind: 'cash', lock_at: new Date(now + 20 * 36e5).toISOString(), status: 'open', winning_idx: null, called_at: null,
+    settled_at: null, created_at: iso(0, 3), labels: ['UVA', 'Duke'], picks: new Map([[jake.id, 0], [priya.id, 1], [marcus.id, 0]]), debts: [],
+  }, {
+    id: 'p_trades', group_id: fantasy.id, creator: marcus.id, kind: 'overunder', question: 'Trades in the league this week', line: 2.5,
+    stake: '$5', stakes_kind: 'cash', lock_at: iso(6), status: 'settled', winning_idx: 0, called_at: iso(2), settled_at: iso(1),
+    created_at: iso(8), labels: ['Over 2.5', 'Under 2.5'], picks: new Map([['me', 0], [sam.id, 1], [lena.id, 0], [marcus.id, 1]]),
+    debts: [
+      { id: debtId++, from: sam.id, to: 'me', amount: 5, paid_at: null, confirmed_at: null },
+      { id: debtId++, from: marcus.id, to: lena.id, amount: 5, paid_at: null, confirmed_at: null },
+    ],
+  }];
 
   // Friends follow each other and you.
   for (const a of EVERYONE) for (const b of EVERYONE) if (a.id !== b.id && Math.random() < 0.7) follows.add(`${a.id}>${b.id}`);
@@ -537,7 +599,8 @@ export const demoApi: Api = {
       const summary: GroupSummary = {
         id: g.id, name: g.name, role: g.owner === 'me' ? 'owner' : 'member', muted: g.muted, member_count: g.members.size,
         members: [...g.members].slice(0, 6).map((id) => lite(id)!).filter(Boolean),
-        open_count: inIt.filter((b) => isUpForGrabs(b) && b.maker_id !== 'me' && !blocked.has(b.maker_id)).length,
+        open_count: inIt.filter((b) => isUpForGrabs(b) && b.maker_id !== 'me' && !iTook(b) && !blocked.has(b.maker_id)).length
+          + pools.filter((p) => p.group_id === g.id && poolOpen(p) && !p.picks.has('me')).length,
         last_at: [g.created_at, ...inIt.map((b) => b.updated_at)].sort().slice(-1)[0],
       };
       return summary;
@@ -611,7 +674,7 @@ export const demoApi: Api = {
     emit();
   },
   async openBets() {
-    return bets.filter((b) => isUpForGrabs(b) && b.maker_id !== 'me' && inGroup(b.group_id) && !blocked.has(b.maker_id))
+    return bets.filter((b) => isUpForGrabs(b) && b.maker_id !== 'me' && !iTook(b) && inGroup(b.group_id) && !blocked.has(b.maker_id))
       .sort((a, b) => (a.open_until ?? '').localeCompare(b.open_until ?? '')).map(card);
   },
   async createOpenBet(n: NewOpenBet) {
@@ -622,6 +685,7 @@ export const demoApi: Api = {
       terms: n.terms.trim(), maker_call: n.makerCall.trim(), taker_call: n.takerCall.trim(), stakes: n.stakes.trim(),
       taker_stakes: n.takerStakes?.trim() || null, stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel,
       odds_line: n.oddsLine ?? null, visibility: 'group', group_id: g.id, open: true, open_until: new Date(Date.now() + 864e5).toISOString(),
+      max_takers: n.maxTakers ?? 1,
     });
     bets.push(b);
     log(b.id, 'me', 'offered');
@@ -641,11 +705,125 @@ export const demoApi: Api = {
     const b = bets.find((x) => x.id === id);
     if (!b || !b.open || !inGroup(b.group_id)) throw new Error('Bet not found');
     if (b.maker_id === 'me') throw new Error('You can’t take your own bet');
-    if (b.taker_id) throw new Error(`${first(profileOf(b.taker_id)!)} got there first`);
+    if (iTook(b)) throw new Error('You already took this one');
+    if (b.taker_id && (b.max_takers ?? 1) === 1) throw new Error(`${first(profileOf(b.taker_id)!)} got there first`);
     if (!isUpForGrabs(b)) throw new Error('This one isn’t open anymore');
-    Object.assign(b, { taker_id: 'me', taker_phone: ME.phone, taker_name: me?.name || 'You', status: 'live', accepted_at: new Date().toISOString() });
+    const now = new Date().toISOString();
+    if (takenCount(b) + 1 < (b.max_takers ?? 1)) {
+      // A spot among several: your own copy, live right away.
+      const copy = { ...b, id: uid(), taker_id: 'me', taker_phone: ME.phone, taker_name: me?.name || 'You', status: 'live' as const,
+        accepted_at: now, created_at: now, updated_at: now, open: false, open_until: null, parent_id: b.id, max_takers: 1, invite_code: uid() };
+      bets.push(copy);
+      log(copy.id, 'me', 'shook');
+      b.updated_at = now;
+      emit();
+      return safe(copy);
+    }
+    Object.assign(b, { taker_id: 'me', taker_phone: ME.phone, taker_name: me?.name || 'You', status: 'live', accepted_at: now });
     log(b.id, 'me', 'shook');
     return patch(b, {});
+  },
+
+  async createPool(n: NewPool) {
+    const g = groupOf(n.groupId);
+    if (!g || !g.members.has('me')) throw new Error('Group not found');
+    const labels = n.kind === 'overunder' ? [`Over ${n.line}`, `Under ${n.line}`] : n.options.map((o) => o.trim()).filter(Boolean);
+    if (labels.length < 2 || labels.length > 6) throw new Error('Give it 2 to 6 choices');
+    const p: DemoPool = {
+      id: 'p_' + uid(), group_id: g.id, creator: 'me', kind: n.kind, question: n.question.trim(), line: n.kind === 'overunder' ? n.line : null,
+      stake: n.stake.trim(), stakes_kind: n.stakesKind, lock_at: n.lockAt, status: 'open', winning_idx: null, called_at: null, settled_at: null,
+      created_at: new Date().toISOString(), labels, picks: new Map(), debts: [],
+    };
+    pools.push(p);
+    emit();
+    // The group starts picking.
+    later(() => {
+      [...g.members].filter((m) => m !== 'me').forEach((m, i) => p.picks.set(m, i % labels.length));
+      emit();
+    }, 3000);
+    return p.id;
+  },
+  async pick(id, idx) {
+    const p = poolOf(id);
+    if (!p || !inGroup(p.group_id)) throw new Error('Pool not found');
+    if (!poolOpen(p)) throw new Error('Picks are closed');
+    p.picks.set('me', idx);
+    emit();
+  },
+  async lockPool(id) {
+    const p = poolOf(id);
+    if (!p || p.creator !== 'me' || p.status !== 'open') throw new Error('Only the person who started it can lock picks');
+    p.status = 'locked';
+    emit();
+  },
+  async callPool(id, idx) {
+    const p = poolOf(id);
+    if (!p || p.creator !== 'me') throw new Error('Only the person who started it can call it');
+    if (poolOpen(p)) throw new Error('Lock picks before you call it');
+    Object.assign(p, { status: 'called', winning_idx: idx, called_at: new Date().toISOString() });
+    emit();
+    // Demo: nobody disputes, so it settles shortly instead of after 24 hours.
+    later(() => { settlePool(p); emit(); }, 8000);
+  },
+  async disputePool(id) {
+    const p = poolOf(id);
+    if (!p || p.status !== 'called' || !p.picks.has('me')) throw new Error('It’s too late to dispute this one');
+    p.status = 'disputed';
+    emit();
+  },
+  async poolView(id): Promise<PoolDetail | null> {
+    const p = poolOf(id);
+    if (!p || !inGroup(p.group_id)) return null;
+    return {
+      ...poolCard(p),
+      pickers: [...p.picks].filter(([u]) => !blocked.has(u)).map(([u, idx]) => ({ ...lite(u)!, idx })),
+      debts: p.debts.map((d) => ({ ...d, from: lite(d.from), to: lite(d.to), to_venmo: d.from === 'me' ? profileOf(d.to)?.venmo ?? null : null })),
+      i_created: p.creator === 'me',
+      can_dispute: p.status === 'called' && p.picks.has('me') && p.creator !== 'me',
+      dispute_until: p.status === 'called' && p.called_at ? new Date(new Date(p.called_at).getTime() + 864e5).toISOString() : null,
+    };
+  },
+  async groupPools(id) {
+    return pools.filter((p) => p.group_id === id && inGroup(id))
+      .sort((a, b) => Number(['settled', 'void'].includes(a.status)) - Number(['settled', 'void'].includes(b.status)) || b.created_at.localeCompare(a.created_at))
+      .map(poolCard);
+  },
+  async myOpenPools() {
+    return pools.filter((p) => inGroup(p.group_id) && poolOpen(p) && !p.picks.has('me') && !blocked.has(p.creator)).map(poolCard);
+  },
+  async markPoolPaid(id) {
+    const d = pools.flatMap((p) => p.debts).find((x) => x.id === id && x.from === 'me');
+    if (!d) throw new Error('Nothing to pay here');
+    d.paid_at = new Date().toISOString();
+    emit();
+    later(() => { d.confirmed_at = new Date().toISOString(); emit(); }, 4000);
+  },
+  async confirmPoolPaid(id) {
+    const d = pools.flatMap((p) => p.debts).find((x) => x.id === id && x.paid_at && (x.to === 'me' || x.to === null));
+    if (!d) throw new Error('Nothing to confirm');
+    d.confirmed_at = new Date().toISOString();
+    emit();
+  },
+  async groupBalances(id): Promise<Balance[]> {
+    const net = new Map<string, { cash: number; things: number }>();
+    const add = (who: string | null, cash: number | null) => {
+      if (!who) return;
+      const cur = net.get(who) ?? { cash: 0, things: 0 };
+      if (cash === null) cur.things += 1; else cur.cash += cash;
+      net.set(who, cur);
+    };
+    bets.filter((b) => b.group_id === id && ['owed', 'paying'].includes(b.status) && (b.maker_id === 'me' || b.taker_id === 'me') && (b.outcome === 'maker' || b.outcome === 'taker'))
+      .forEach((b) => {
+        const iWon = (b.outcome === 'maker') === (b.maker_id === 'me');
+        const amt = cashAmount(owedOf(b));
+        add(b.maker_id === 'me' ? b.taker_id : b.maker_id, amt === null ? null : iWon ? amt : -amt);
+      });
+    pools.filter((p) => p.group_id === id).flatMap((p) => p.debts)
+      .filter((d) => !d.confirmed_at && d.to && (d.from === 'me' || d.to === 'me'))
+      .forEach((d) => add(d.from === 'me' ? d.to : d.from, d.amount === null ? null : d.to === 'me' ? d.amount : -d.amount));
+    return [...net].filter(([, v]) => v.cash !== 0 || v.things > 0).map(([who, v]) => ({
+      person: lite(who)!, net: Math.round(v.cash * 100) / 100, things: v.things, venmo: v.cash < 0 ? profileOf(who)?.venmo ?? null : null,
+    })).sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
   },
 
   async report(kind, target) {

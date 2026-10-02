@@ -29,12 +29,18 @@ export function OpenBetRow({ c, first, showGroup = true }: { c: Card; first?: bo
         </T>
         <T v="betSm" lines={3}>{c.terms}</T>
         <T v="mono" c={t.ink3} lines={1}>
-          {money.toLowerCase()}{c.odds_line ? ` · ${c.odds_line.startsWith('+') ? '-' : '+'}${c.odds_line.slice(1)}` : ''} · {timeLeft(c.open_until)}
+          {(c.max_takers ?? 1) > 1 ? `${(c.max_takers ?? 1) - (c.taken_count ?? 0)} of ${c.max_takers} spots left · ` : ''}{money.toLowerCase()}{c.odds_line ? ` · ${c.odds_line.startsWith('+') ? '-' : '+'}${c.odds_line.slice(1)}` : ''} · {timeLeft(c.open_until)}
         </T>
       </View>
-      <View style={[st.take, { backgroundColor: t.brand }]}>
-        <T v="bodyStrong" c="#FFFFFF" style={{ fontFamily: font.heavy }}>Take it</T>
-      </View>
+      {c.i_took ? (
+        <View style={[st.take, { backgroundColor: t.sunk }]}>
+          <T v="bodyStrong" c={t.ink2} style={{ fontFamily: font.heavy }}>You’re in</T>
+        </View>
+      ) : (
+        <View style={[st.take, { backgroundColor: t.brand }]}>
+          <T v="bodyStrong" c="#FFFFFF" style={{ fontFamily: font.heavy }}>Take it</T>
+        </View>
+      )}
     </Press>
   );
 }

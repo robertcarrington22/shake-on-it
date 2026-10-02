@@ -39,6 +39,10 @@ export type Bet = {
   /** Thrown out to a group: first member to shake takes it. Stays true after it's taken or closes. */
   open?: boolean;
   open_until?: string | null;
+  /** How many people can take an open bet; each extra taker gets their own copy (parent_id points back). */
+  max_takers?: number;
+  taken_count?: number;
+  parent_id?: string | null;
   invite_code: string;
   called_by: string | null;
   accepted_at: string | null;
@@ -108,6 +112,10 @@ export type Card = {
   group_name?: string | null;
   open?: boolean;
   open_until?: string | null;
+  max_takers?: number;
+  taken_count?: number;
+  i_took?: boolean;
+  parent_id?: string | null;
   accepted_at: string | null;
   settled_at: string | null;
   created_at: string;
@@ -144,7 +152,53 @@ export type GroupDetail = {
 /** Someone being added to a group: an app user by id, or a contact by number (they join when they sign up). */
 export type GroupInvite = { id?: string; phone?: string; name: string };
 /** An open bet thrown out to a group. */
-export type NewOpenBet = Omit<NewBet, 'takerPhone' | 'takerId' | 'takerName' | 'visibility'> & { groupId: string };
+export type NewOpenBet = Omit<NewBet, 'takerPhone' | 'takerId' | 'takerName' | 'visibility'> & { groupId: string; maxTakers?: number };
+
+/* ---------- pools: everyone in a group picks ---------- */
+export type PoolKind = 'pickem' | 'overunder';
+export type PoolStatus = 'open' | 'locked' | 'called' | 'disputed' | 'settled' | 'void';
+export type Pool = {
+  id: string;
+  group_id: string;
+  group_name: string | null;
+  creator: PersonLite | null;
+  kind: PoolKind;
+  question: string;
+  line: number | null;
+  stake: string; // what each loser owes
+  stakes_kind: StakesKind;
+  lock_at: string | null; // picks close (null = when the creator locks)
+  status: PoolStatus;
+  winning_idx: number | null;
+  called_at: string | null;
+  settled_at: string | null;
+  created_at: string;
+  options: { idx: number; label: string; count: number }[];
+  picks: number;
+  my_pick: number | null;
+};
+export type PoolDebt = {
+  id: number;
+  from: PersonLite | null;
+  to: PersonLite | null; // null: "the winners" (stake isn't money)
+  amount: number | null;
+  paid_at: string | null;
+  confirmed_at: string | null;
+  to_venmo: string | null;
+};
+export type PoolDetail = Pool & {
+  pickers: (PersonLite & { idx: number })[];
+  debts: PoolDebt[];
+  i_created: boolean;
+  can_dispute: boolean;
+  dispute_until: string | null;
+};
+export type NewPool = {
+  groupId: string; kind: PoolKind; question: string; options: string[]; line: number | null;
+  stake: string; stakesKind: StakesKind; lockAt: string | null;
+};
+/** Settle up: what's still owed between you and one person in a group (positive = they owe you). */
+export type Balance = { person: PersonLite; net: number; things: number; venmo: string | null };
 
 export type Comment = { id: number; body: string; created_at: string; author: PersonLite };
 export type BetDetail = Card & { thread: Comment[]; watcher_people: PersonLite[] };

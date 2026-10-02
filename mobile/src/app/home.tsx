@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import type { View as BetView } from '@/lib/bets';
 import { enablePush, pushStatus, type PushStatus } from '@/lib/push';
 import { font, radius, useTheme } from '@/lib/theme';
-import type { Card, GroupSummary } from '@/lib/types';
+import type { Card, GroupSummary, Pool } from '@/lib/types';
 import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
 import { BetRow } from '@/components/BetRow';
@@ -15,11 +15,12 @@ import { FeedRow } from '@/components/FeedRow';
 import { Leaderboard } from '@/components/Leaderboard';
 import { GroupRow } from '@/components/GroupRow';
 import { OpenBetRow } from '@/components/OpenBetRow';
+import { PoolRow } from '@/components/PoolRow';
 import { BoardIcon, FriendsIcon, GroupsIcon, HomeIcon, Plus, Search } from '@/components/icons';
 import { Avatar, Btn, Press, T } from '@/components/ui';
 
 type Tab = 'yours' | 'friends' | 'groups' | 'board';
-const TABS: Tab[] = ['yours', 'friends', 'groups', 'board'];
+const TABS: Tab[] = ['yours', 'groups', 'friends', 'board'];
 const TAB_LABEL: Record<Tab, string> = { yours: 'Home', friends: 'Friends', groups: 'Groups', board: 'Board' };
 const TAB_ICON = { yours: HomeIcon, friends: FriendsIcon, groups: GroupsIcon, board: BoardIcon } as const;
 
@@ -35,10 +36,12 @@ export default function Home() {
   // Groups: your groups (Groups tab), and open bets in them you could take (Home's "Up for grabs").
   const [groups, setGroups] = useState<GroupSummary[] | null>(null);
   const [grabs, setGrabs] = useState<Card[]>([]);
+  const [picks, setPicks] = useState<Pool[]>([]); // pools waiting on your pick
   const loadGroups = useCallback(async () => {
-    const [g, o] = await Promise.all([api.myGroups().catch(() => null), api.openBets().catch(() => [])]);
+    const [g, o, p] = await Promise.all([api.myGroups().catch(() => null), api.openBets().catch(() => []), api.myOpenPools().catch(() => [])]);
     if (g) setGroups(g);
     setGrabs(o);
+    setPicks(p);
   }, []);
   // Swipe between Home, Friends and Board: one horizontal pager, a vertical page per tab.
   const { width } = useWindowDimensions();
@@ -156,13 +159,14 @@ export default function Home() {
                   <>
                     <TheTab owed={g.owedToMe} owe={g.iOwe} w={g.w} l={g.l} live={g.live.length} risk={g.risk} toWin={g.toWin} nameFor={nameFor} />
                     <Section title="Your move" accent={t.brand} items={g.yourMove} />
-                    {grabs.length ? (
+                    {grabs.length || picks.length ? (
                       <View>
                         <View style={st.grabsHead}>
                           <T v="h1" c={t.brand}>Up for grabs</T>
                           <T v="mono" c={t.ink3}>first to shake takes it</T>
                         </View>
                         {grabs.map((c, i) => <OpenBetRow key={c.id} c={c} first={i === 0} />)}
+                        {picks.map((p, i) => <PoolRow key={p.id} p={p} first={!grabs.length && i === 0} />)}
                       </View>
                     ) : null}
                     <Section title="Collect" items={g.collect} />
@@ -248,9 +252,7 @@ function TheTab({ owed, owe, w, l, live, risk, toWin, nameFor }: {
             <Text style={st.tabLine}>{el}</Text>
           </Press>
         ))
-      ) : (
-        <Text style={[st.tabLine, { color: t.ink }]}>Nobody owes anybody.</Text>
-      )}
+      ) : null /* nothing owed: no headline, just the stats line */}
       <T v="mono" c={t.ink3}>
         {lines.length > 3 ? `+${lines.length - 3} more  ·  ` : ''}{w}–{l} lifetime  ·  {live} live
         {risk > 0 ? `  ·  ${usd(risk)} at risk to win ${usd(toWin)}` : ''}

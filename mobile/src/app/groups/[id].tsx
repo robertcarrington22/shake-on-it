@@ -3,11 +3,13 @@ import { Alert, Platform, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/api';
 import { useTheme } from '@/lib/theme';
-import type { GroupDetail } from '@/lib/types';
+import type { Balance, GroupDetail, Pool } from '@/lib/types';
+import { openVenmo } from '@/lib/venmo';
 import { useSession } from '@/state/session';
 import { FeedRow } from '@/components/FeedRow';
 import { Leaderboard } from '@/components/Leaderboard';
 import { OpenBetRow } from '@/components/OpenBetRow';
+import { PoolRow } from '@/components/PoolRow';
 import { NavButton, Screen } from '@/components/Screen';
 import { Avatar, Btn, Press, T } from '@/components/ui';
 
@@ -51,9 +53,15 @@ export default function GroupPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { session } = useSession();
   const [g, setG] = useState<GroupDetail | null | undefined>(undefined);
+  const [pools, setPools] = useState<Pool[]>([]);
+  const [balances, setBalances] = useState<Balance[]>([]);
   const [err, setErr] = useState('');
 
-  const load = useCallback(() => { api.groupView(id).then(setG).catch(() => setG(null)); }, [id]);
+  const load = useCallback(() => {
+    api.groupView(id).then(setG).catch(() => setG(null));
+    api.groupPools(id).then(setPools).catch(() => {});
+    api.groupBalances(id).then(setBalances).catch(() => {});
+  }, [id]);
   useFocusEffect(load);
 
   const act = async (fn: () => Promise<unknown>, after?: () => void) => {
@@ -105,8 +113,12 @@ export default function GroupPage() {
   return (
     <Screen
       footer={
-        <Btn label="Throw out a bet" kind="brand" big
-          onPress={() => router.push({ pathname: '/new', params: { group: g.id, gname: g.name } })} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Btn label="Throw out a bet" kind="brand" style={{ flex: 1 }}
+            onPress={() => router.push({ pathname: '/new', params: { group: g.id, gname: g.name } })} />
+          <Btn label="Everyone picks" kind="ink" style={{ flex: 1 }}
+            onPress={() => router.push({ pathname: '/pools/new', params: { group: g.id, gname: g.name } })} />
+        </View>
       }
     >
       <View style={st.top}>
@@ -146,6 +158,45 @@ export default function GroupPage() {
           )
         ) : (
           <T v="body" c={t.ink2} style={{ marginTop: 8 }}>Nothing open. Throw one out and everyone in here gets a ping.</T>
+        )}
+      </View>
+
+      {balances.length ? (
+        // Settle up: what's still owed between you and each person here (1v1 bets in the group + pools).
+        <View style={{ marginTop: 30 }}>
+          <T v="h1">Settle up</T>
+          {balances.map((b, i) => {
+            const theyOwe = b.net > 0;
+            const amt = `$${Math.abs(b.net) % 1 ? Math.abs(b.net).toFixed(2) : Math.abs(b.net)}`;
+            const fname = b.person.name.split(' ')[0];
+            return (
+              <View key={b.person.id} style={[st.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}>
+                <Avatar name={b.person.name} seed={b.person.id} image={b.person.avatar_url} size={40} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <T v="h2" c={b.net === 0 ? t.ink : theyOwe ? t.good : t.bad} lines={1}>
+                    {b.net === 0 ? `You and ${fname}` : theyOwe ? `${fname} owes you ${amt}` : `You owe ${fname} ${amt}`}
+                  </T>
+                  {b.things ? <T v="mono" c={t.ink3}>+ {b.things} non-cash {b.things === 1 ? 'bet' : 'bets'} to settle</T> : null}
+                </View>
+                {b.net < 0 && b.venmo ? (
+                  <Btn label="Venmo" kind="ink" onPress={() => openVenmo({ handle: b.venmo!, amount: -b.net, note: `Shake On It: settling up in ${g.name}` })} />
+                ) : null}
+              </View>
+            );
+          })}
+          <T v="small" c={t.ink3} style={{ marginTop: 6 }}>Netted across your bets and pools in this group. Mark each one paid on its own page.</T>
+        </View>
+      ) : null}
+
+      <View style={{ marginTop: 30 }}>
+        <View style={st.head}>
+          <T v="h1">Pools</T>
+          <T v="mono" c={t.ink3}>everyone picks</T>
+        </View>
+        {pools.length ? (
+          pools.map((p, i) => <PoolRow key={p.id} p={p} first={i === 0} showGroup={false} />)
+        ) : (
+          <T v="body" c={t.ink2} style={{ marginTop: 8 }}>No pools yet. Start a pick’em or an over/under and the whole group plays.</T>
         )}
       </View>
 

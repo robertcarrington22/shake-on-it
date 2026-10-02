@@ -108,6 +108,7 @@ export default function NewBet() {
   const [toGroup, setToGroup] = useState<{ id: string; name: string } | null>(
     params.group ? { id: params.group, name: params.gname ?? 'your group' } : null);
   const [myGroups, setMyGroups] = useState<GroupSummary[]>([]);
+  const [spots, setSpots] = useState(1); // how many people can take an open bet (each gets their own 1v1 with you)
   useEffect(() => { api.myGroups().then(setMyGroups).catch(() => {}); }, []);
   // A 1v1 only one group can watch (visibility 'group').
   const [watchGroup, setWatchGroup] = useState<{ id: string; name: string } | null>(null);
@@ -165,7 +166,7 @@ export default function NewBet() {
         const b = await api.createOpenBet({
           groupId: toGroup.id, terms: terms.trim(), makerCall: mine.trim(), takerCall: theirs.trim(),
           stakes: mineStake, takerStakes: odds ? theirStake : null, stakesKind: kindNow,
-          settleBy: when.date, settleLabel: when.rough ?? null, oddsLine: lineNow,
+          settleBy: when.date, settleLabel: when.rough ?? null, oddsLine: lineNow, maxTakers: spots,
         });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setMade(b);
@@ -212,7 +213,7 @@ export default function NewBet() {
         <StatusBar style="light" />
         <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: 22, gap: 14, paddingBottom: 28 }}>
           <Text style={st.sentTitle}>Thrown out.</Text>
-          <Text style={st.sentSub}>Everyone in {toGroup.name} just got a ping. First to shake takes it. It stays open for 24 hours.</Text>
+          <Text style={st.sentSub}>Everyone in {toGroup.name} just got a ping. {spots === 1 ? 'First to shake takes it.' : `The first ${spots} to shake each get a bet with you.`} It stays open for 24 hours.</Text>
         </View>
         <View style={{ paddingHorizontal: 20, gap: 10 }}>
           <Btn label="Done" kind="paper" big onPress={() => router.back()} />
@@ -313,10 +314,21 @@ export default function NewBet() {
           </View>
 
           {toGroup ? (
-            <View style={{ gap: 6 }}>
-              <T v="mono" c="rgba(255,255,255,0.75)">who can take it</T>
-              <T v="bodyStrong" c="#FFFFFF">Anyone in {toGroup.name}. First to shake takes it.</T>
-              <T v="small" c="rgba(255,255,255,0.85)">Everyone in the group gets a ping. It stays open for 24 hours, and only the group can see it.</T>
+            <View style={{ gap: 10 }}>
+              <T v="mono" c="rgba(255,255,255,0.75)">how many can take it</T>
+              <View style={st.wrap}>
+                {[1, 2, 3, 5].map((n) => (
+                  <Press key={n} onPress={() => setSpots(n)} style={[st.whenChip, spots === n && { backgroundColor: '#FFFFFF' }]} accessibilityLabel={`${n} can take it`}>
+                    <T v="bodyStrong" c={spots === n ? t.brand : '#FFFFFF'} style={{ fontSize: 15 }}>{n === 1 ? 'Just 1' : `Up to ${n}`}</T>
+                  </Press>
+                ))}
+              </View>
+              <T v="small" c="rgba(255,255,255,0.85)">
+                {spots === 1
+                  ? `Anyone in ${toGroup.name}. First to shake takes it.`
+                  : `The first ${spots} people in ${toGroup.name} to shake each get their own bet with you, same stakes.`}
+                {' '}Everyone gets a ping, it stays open for 24 hours, and only the group can see it.
+              </T>
             </View>
           ) : (
             <View style={{ gap: 10 }}>

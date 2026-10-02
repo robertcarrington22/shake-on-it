@@ -106,7 +106,8 @@ export default function BetPage() {
     label = 'watching';
   }
   // An open bet in one of your groups that nobody's taken: you're looking at it as the would-be taker.
-  const takeable = !v && !!c && !!c.open && c.status === 'offered' && !c.taker && c.maker.id !== session.userId;
+  const takeable = !v && !!c && !!c.open && c.status === 'offered' && !c.taker && !c.i_took && c.maker.id !== session.userId;
+  const spotsLeft = c ? (c.max_takers ?? 1) - (c.taken_count ?? 0) : 0;
   if (takeable && c) {
     bg = t.brand; fg = W; sub = W2; light = true;
     line = `${c.maker.name.split(' ')[0]} threw this out to ${c.group_name ?? 'the group'}`;
@@ -299,7 +300,11 @@ export default function BetPage() {
             disabled={!!busy}
             onAccept={() => run('take', () => api.takeOpenBet(c.id), () => setMoment({ title: 'It’s yours.', sub: `You took ${maker}’s bet. It’s on.`, color: t.live }))}
           />
-          <T v="small" c={sub} center>First to shake takes it. Everyone else in {c.group_name ?? 'the group'} misses out.</T>
+          <T v="small" c={sub} center>
+            {(c.max_takers ?? 1) > 1
+              ? `${spotsLeft} of ${c.max_takers} spots left. Each taker gets their own bet with ${maker}.`
+              : `First to shake takes it. Everyone else in ${c.group_name ?? 'the group'} misses out.`}
+          </T>
           {err ? <T v="small" c={fg} center style={{ fontFamily: font.bold }}>{err}</T> : null}
         </>
       );
@@ -347,7 +352,11 @@ export default function BetPage() {
         </>
       ) : (
         <>
-          <T v="small" c={sub} center>Everyone in {them} got a ping. First to shake takes it · {timeLeft(bet.open_until)}.</T>
+          <T v="small" c={sub} center>
+            {(bet.max_takers ?? 1) > 1
+              ? `${bet.taken_count ?? 0} of ${bet.max_takers} spots taken · ${timeLeft(bet.open_until)}. Each taker gets their own bet with you.`
+              : `Everyone in ${them} got a ping. First to shake takes it · ${timeLeft(bet.open_until)}.`}
+          </T>
           <Btn label="Take it down" kind="ghost" color={sub} onPress={() => setPulling(true)} />
           {msg}
         </>
