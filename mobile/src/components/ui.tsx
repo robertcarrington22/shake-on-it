@@ -21,7 +21,7 @@ import { Check } from './icons';
 
 /* ---------- Type ---------- */
 type Variant = 'hero' | 'display' | 'h1' | 'h2' | 'bet' | 'betSm' | 'body' | 'bodyStrong' | 'small' | 'mono' | 'num';
-const V: Record<Variant, TextStyle> = {
+export const V: Record<Variant, TextStyle> = {
   hero: { fontFamily: font.black, fontSize: 48, lineHeight: 47, letterSpacing: -2.2 },
   display: { fontFamily: font.black, fontSize: 34, lineHeight: 35, letterSpacing: -1.4 },
   h1: { fontFamily: font.heavy, fontSize: 26, lineHeight: 29, letterSpacing: -0.9 },

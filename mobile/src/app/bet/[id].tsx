@@ -139,6 +139,7 @@ export default function BetPage() {
         {v && bet ? (
           <Poster
             terms={bet.terms}
+            secret={bet.visibility === 'private'}
             me={{ name: profile?.name ?? 'You', seed: session.phone, call: v.myCall, image: profile?.avatar_url }}
             them={{ name: them, seed: v.theirPhone, call: v.theirCall, image: imageFor(v.theirPhone, v.theirId) }}
             stakes={v.myStake}
@@ -158,6 +159,7 @@ export default function BetPage() {
         ) : c ? (
           <Poster
             terms={c.terms}
+            secret={c.visibility === 'private'}
             meLabel={c.maker.name}
             me={{ name: c.maker.name, seed: c.maker.id, call: c.maker_call, image: c.maker.avatar_url }}
             them={{ name: c.taker?.name ?? 'Someone', seed: c.taker?.id ?? 'x', call: c.taker_call, image: c.taker?.avatar_url }}

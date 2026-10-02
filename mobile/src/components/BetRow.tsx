@@ -3,8 +3,9 @@ import { router } from 'expo-router';
 import { dueLabel, stakesLine, type View as BetView } from '@/lib/bets';
 import { field, useTheme } from '@/lib/theme';
 import { useData } from '@/state/data';
-import { Avatar, Press, T } from './ui';
+import { Avatar, Press, T, V } from './ui';
 import { Lock } from './icons';
+import { InvisibleInk } from './InvisibleInk';
 
 /**
  * One of your bets in a list: who and what state in color, the bet in heavy type, the stakes in the ledger face.
@@ -38,7 +39,12 @@ export function BetRow({ v, first }: { v: BetView; first?: boolean }) {
             </View>
           ) : null}
         </View>
-        <T v="betSm" c={v.closed ? t.ink2 : t.ink} lines={3}>{v.bet.terms}</T>
+        {v.bet.visibility === 'private' ? (
+          // Private bets stay in invisible ink in lists; the bet page reveals them on tap.
+          <InvisibleInk text={v.bet.terms} style={V.betSm} color={v.closed ? t.ink2 : t.ink} hidden lines={3} />
+        ) : (
+          <T v="betSm" c={v.closed ? t.ink2 : t.ink} lines={3}>{v.bet.terms}</T>
+        )}
         <T v="mono" c={v.overdue ? t.bad : t.ink3} lines={1}>
           {money.toLowerCase()}{due ? `  ·  ${due}` : ''}
         </T>

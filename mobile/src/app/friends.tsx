@@ -76,9 +76,10 @@ export default function Friends() {
                 {syncing ? 'syncing…' : granted && syncedAt ? `${onApp.length} on shake on it · updated ${ago(new Date(syncedAt).toISOString())}` : 'find friends who are already here'}
               </T>
             </View>
-            {access !== 'unsupported' ? (
-              <Press onPress={() => loadContacts(!granted)} accessibilityLabel="Sync contacts">
-                <T v="bodyStrong" c={t.brand}>{granted ? 'Sync now' : 'Sync'}</T>
+            {/* Once synced, contacts refresh on their own each time the app opens, so no button. */}
+            {access !== 'unsupported' && !granted ? (
+              <Press onPress={() => loadContacts(true)} accessibilityLabel="Sync contacts">
+                <T v="bodyStrong" c={t.brand}>Sync</T>
               </Press>
             ) : null}
           </View>

@@ -1,7 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { asMoney, dueLabel, fmtDate } from '@/lib/bets';
 import { font } from '@/lib/theme';
 import { Avatar, T } from './ui';
+import { InvisibleInk } from './InvisibleInk';
 
 type Side = { name: string; seed: string; call: string; image?: string | null };
 
@@ -13,7 +15,7 @@ type Side = { name: string; seed: string; call: string; image?: string | null };
  * `me` is the viewer's side (labelled "You"); spectators pass `meLabel` with the maker's name instead.
  * `stakes` = what the `me` side owes if it loses; `theirStakes` = what the other side owes (null when even).
  */
-export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, settleLabel, settledAt, shookAt, winner, fg, sub, meLabel = 'You', pending, invited }: {
+export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, settleLabel, settledAt, shookAt, winner, fg, sub, meLabel = 'You', pending, invited, secret }: {
   terms: string; me: Side; them: Side; stakes: string; theirStakes?: string | null; settleBy: string | null; settleLabel?: string | null; settledAt?: string | null;
   shookAt?: string | null; winner?: 'me' | 'them' | null; fg: string; sub: string; meLabel?: string;
   /** Not accepted yet: the challenged side "would have" their call; they haven't said it. */
@@ -22,6 +24,8 @@ export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, s
   invited?: boolean;
   /** The odds line the `me` side set with Create odds ("+250"), shown beside the payout. */
   line?: string | null;
+  /** Private bet: the sentence sits in invisible ink until tapped. */
+  secret?: boolean;
 }) {
   const rule = { height: StyleSheet.hairlineWidth * 2, backgroundColor: sub, opacity: 0.5 };
   stakes = asMoney(stakes);
@@ -30,7 +34,7 @@ export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, s
   const themFirst = first(them.name);
   return (
     <View style={{ gap: 22 }}>
-      <Text style={[st.terms, { color: fg }]}>{terms || 'Write the bet'}</Text>
+      {secret ? <SecretTerms terms={terms} fg={fg} sub={sub} /> : <Text style={[st.terms, { color: fg }]}>{terms || 'Write the bet'}</Text>}
 
       <View style={{ gap: 14 }}>
         <SideLine s={me} label={meLabel === 'You' ? 'you' : first(meLabel)} fg={fg} sub={sub} won={winner === 'me'} lost={winner === 'them'}
@@ -105,6 +109,22 @@ function SideLine({ s, label, fg, sub, won, lost, verb, note }: {
         </View>
       ) : null}
     </View>
+  );
+}
+
+// Tap to reveal; it goes back under the ink after a few seconds, like iMessage.
+function SecretTerms({ terms, fg, sub }: { terms: string; fg: string; sub: string }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const id = setTimeout(() => setOpen(false), 8000);
+    return () => clearTimeout(id);
+  }, [open]);
+  return (
+    <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={open ? terms : 'Private bet. Tap to reveal.'}>
+      <InvisibleInk text={terms} style={st.terms} color={fg} hidden={!open} />
+      {!open ? <T v="mono" c={sub} style={{ marginTop: 8 }}>tap to reveal</T> : null}
+    </Pressable>
   );
 }
 

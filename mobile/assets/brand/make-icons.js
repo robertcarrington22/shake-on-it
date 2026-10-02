@@ -23,8 +23,8 @@ const svg = (body, bg) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${bg ? `<rect width="1024" height="1024" fill="${bg}"/>` : ''}${body}</svg>`;
 
 const files = {
-  // iOS / store icon: full-bleed orange (iOS rounds the corners itself)
-  'icon.png': [svg(placed(0.68), ORANGE), 1024],
+  // iOS / store icon: white handshake, blown up, on full-bleed orange (iOS rounds the corners itself)
+  'icon.png': [svg(placed(0.84), ORANGE), 1024],
   // Android adaptive icon: art must sit inside the center safe zone (~66%)
   'android-icon-foreground.png': [svg(placed(0.5)), 1024],
   'android-icon-background.png': [svg('', ORANGE), 1024],
@@ -42,7 +42,7 @@ for (const [name, [s, size]] of Object.entries(files)) {
   console.log('wrote', name, size + 'px');
 }
 // Source SVGs for the brand folder (and anything else that needs the mark)
-fs.writeFileSync(path.join(__dirname, 'logo.svg'), svg(placed(0.68), ORANGE));
+fs.writeFileSync(path.join(__dirname, 'logo.svg'), svg(placed(0.84), ORANGE));
 fs.writeFileSync(path.join(__dirname, 'logo-mark.svg'), svg(placed(0.9, ORANGE)));
 fs.writeFileSync(path.join(__dirname, 'logo-white.svg'), svg(placed(0.9)));
 console.log('wrote brand/logo.svg, brand/logo-mark.svg, brand/logo-white.svg');

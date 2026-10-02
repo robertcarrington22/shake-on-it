@@ -117,8 +117,8 @@ export default function Me() {
         <Setting
           title="Contacts"
           detail={syncing ? 'Syncing…' : granted ? `${bookSize} synced · ${onApp} on the app${syncedAt ? ` · ${ago(new Date(syncedAt).toISOString())}` : ''}` : access === 'unsupported' ? 'Available in the phone app' : 'Not synced'}
-          action={access === 'denied' ? 'Open Settings' : access === 'unsupported' ? undefined : granted ? 'Sync now' : 'Sync'}
-          onAction={() => (access === 'denied' ? Linking.openSettings() : loadContacts(!granted))}
+          action={access === 'denied' ? 'Open Settings' : access === 'unsupported' || granted ? undefined : 'Sync'}
+          onAction={() => (access === 'denied' ? Linking.openSettings() : loadContacts(true))}
         />
         <Setting
           title="Venmo"

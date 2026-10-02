@@ -6,16 +6,13 @@ import { font, radius, useTheme } from '@/lib/theme';
 import type { BoardWindow, LeaderRow } from '@/lib/types';
 import { Avatar, Btn, Press, T } from './ui';
 
-type Board = 'record' | 'cash' | 'pays';
-
-const money = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`;
-const net = (r: LeaderRow) => r.cash_won - r.cash_lost;
-const pct = (r: LeaderRow) => (r.wins + r.losses ? Math.round((100 * r.wins) / (r.wins + r.losses)) : 0);
+type Board = 'record' | 'pays';
 
 /**
  * Each board only shows people doing well on it. Nobody appears in the red or at the bottom of a
  * losing list: the board should make people want to bet more, never feel bad for betting.
  * No volume board either: nobody gets ranked for how many bets they make.
+ * No money board: the record counts wins only (never losses), and nobody is ranked by dollars.
  */
 const BOARDS: Record<Board, {
   label: string;
@@ -28,18 +25,10 @@ const BOARDS: Record<Board, {
   record: {
     label: 'Record',
     eligible: (r) => r.wins > 0,
-    sort: (a, b) => b.wins - a.wins || pct(b) - pct(a) || a.losses - b.losses,
-    value: (r) => `${r.wins}–${r.losses}`,
-    sub: (r) => `${pct(r)}% wins`,
+    sort: (a, b) => b.wins - a.wins || b.streak - a.streak,
+    value: (r) => `${r.wins}`,
+    sub: (r) => `${r.wins === 1 ? 'win' : 'wins'}${r.streak >= 2 ? ` · ${r.streak} in a row` : ''}`,
     offBoard: () => 'Win a bet to get on the board.',
-  },
-  cash: {
-    label: '$ Won',
-    eligible: (r) => net(r) > 0,
-    sort: (a, b) => net(b) - net(a),
-    value: (r) => `+${money(net(r))}`,
-    sub: (r) => `${r.cash_bets} cash ${r.cash_bets === 1 ? 'bet' : 'bets'}`,
-    offBoard: () => 'Win a cash bet to get on the board.',
   },
   pays: {
     label: 'Pays up',
@@ -117,7 +106,6 @@ export function Leaderboard() {
               </T>
             </Press>
           ))}
-          {board === 'cash' ? <T v="mono" c={t.ink3}>· net, cash bets only</T> : null}
         </View>
       </View>
 
@@ -143,7 +131,7 @@ export function Leaderboard() {
                 <T v="h2" lines={1}>{r.me ? 'You' : r.name}</T>
                 <T v="mono" c={t.ink3} lines={1}>{cfg.sub(r)}</T>
               </View>
-              <Text style={[st.value, { color: board === 'cash' ? t.good : t.ink }]}>{cfg.value(r)}</Text>
+              <Text style={[st.value, { color: t.ink }]}>{cfg.value(r)}</Text>
             </Press>
           ))}
         </View>
