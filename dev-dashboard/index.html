@@ -279,7 +279,7 @@ sequenceDiagram
           <thead><tr><th>service</th><th>job</th><th>status</th><th>cost</th></tr></thead>
           <tbody>
             <tr><td><b>Supabase</b></td><td>Auth, Postgres, functions, realtime, storage, cron, outbound HTTP</td><td><span class="pill ok">live</span></td><td class="m">free plan</td></tr>
-            <tr><td><b>Twilio / Twilio Verify</b></td><td>Texts the sign-in code</td><td><span class="pill todo">needs you</span></td><td class="m">~$0.01–0.05 / text</td></tr>
+            <tr><td><b>Twilio Verify</b></td><td>Texts the sign-in code · service “Shake On It” (VAdffba3…)</td><td><span class="pill ok">trial · live</span></td><td class="m">~$0.05 / code</td></tr>
             <tr><td><b>Expo (EAS)</b></td><td>Builds, push service, project id</td><td><span class="pill todo">needs you</span></td><td class="m">free tier</td></tr>
             <tr><td><b>Apple / Google</b></td><td>Delivers pushes, hosts the store listing</td><td><span class="pill todo">later</span></td><td class="m">$99/yr · $25 once</td></tr>
             <tr><td><b>Static host</b></td><td>Serves the invite page</td><td><span class="pill todo">needs you</span></td><td class="m">free</td></tr>
@@ -527,7 +527,8 @@ const CHECKS = [
   ['ok', 'Phone numbers locked down', 'Verified with a rolled-back two-person test.'],
   ['ok', 'Push sending + daily reminders', 'Triggers and a 10am ET job, ready once devices register.'],
   ['ok', 'Demo mode', 'Sample world with auto-replies. Any number, code 123456.'],
-  ['todo', 'Text-message sign-in', 'Supabase → Auth → Phone, add Twilio credentials, then EXPO_PUBLIC_DEMO=0.'],
+  ['ok', 'Text-message sign-in (trial)', 'Twilio Verify “Shake On It” connected to Supabase. Trial: codes reach verified numbers only (you + up to 5 testers).'],
+  ['todo', 'Twilio full access', 'Upgrade + approve the compliance profile in Trust Hub so codes reach anyone.'],
   ['todo', 'Expo project + dev build', 'eas login, eas init, then a dev build (Expo Go can’t get real pushes).'],
   ['todo', 'Invite page hosted', 'Deploy shake-on-it/invite-site; set EXPO_PUBLIC_INVITE_URL.'],
   ['todo', 'Store listings', 'App Store ($99/yr) and Play ($25) once you’re ready to ship.'],
