@@ -12,7 +12,8 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.robertcarrington.shakeonit",
       "infoPlist": {
-        "NSMotionUsageDescription": "Shake your phone to accept a bet."
+        "NSMotionUsageDescription": "Shake your phone to accept a bet.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -79,7 +80,9 @@
       }
     },
     "owner": "robertcarrington",
-    "runtimeVersion": "exposdk:57.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "updates": {
       "url": "https://u.expo.dev/96fcb593-c3cf-41df-90c5-329d2b866859"
     }
