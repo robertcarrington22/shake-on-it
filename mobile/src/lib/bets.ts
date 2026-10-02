@@ -39,16 +39,19 @@ export type View = {
 
 type Stakes = { stakes: string; taker_stakes: string | null; outcome?: Outcome | null };
 
+/** A stake that's only a number is money: "25" reads as "$25". Anything else ("A beer") is left alone. */
+export const asMoney = (s: string) => (/^\s*\d[\d,]*(\.\d+)?\s*$/.test(s) ? `$${s.trim()}` : s);
+
 export function stakeOf(b: Stakes, side: 'maker' | 'taker'): string {
-  return side === 'maker' ? b.stakes : b.taker_stakes ?? b.stakes;
+  return asMoney(side === 'maker' ? b.stakes : b.taker_stakes ?? b.stakes);
 }
 export function owedOf(b: Stakes): string {
   return b.outcome === 'maker' ? stakeOf(b, 'taker') : stakeOf(b, 'maker');
 }
 /** One line for lists and feeds, from a neutral or "my" point of view. */
 export function stakesLine(b: Stakes, mine?: 'maker' | 'taker'): string {
-  if (!b.taker_stakes) return `loser owes ${b.stakes}`;
-  if (!mine) return `${b.stakes} vs ${b.taker_stakes}`;
+  if (!b.taker_stakes) return `loser owes ${asMoney(b.stakes)}`;
+  if (!mine) return `${asMoney(b.stakes)} vs ${asMoney(b.taker_stakes)}`;
   const risk = stakeOf(b, mine);
   const win = stakeOf(b, mine === 'maker' ? 'taker' : 'maker');
   return `risk ${risk} to win ${win}`;

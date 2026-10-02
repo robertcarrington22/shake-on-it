@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { api } from '@/lib/api';
 import { inviteText, sendInvite } from '@/lib/invite';
+import { asMoney } from '@/lib/bets';
 import { pretty } from '@/lib/phone';
 import { font, radius, useTheme } from '@/lib/theme';
 import { RevealContext, useKeyboardScroll } from '@/lib/keyboard';
@@ -127,9 +128,9 @@ export default function NewBet() {
   // What each side is on the hook for, as people read it: "$25" or "Loser buys dinner".
   const odd = LADDER[line];
   const win = payout(Number(amt) || 0, odd);
-  const mineStake = money ? dollars(amt) : stakes.trim();
+  const mineStake = money ? dollars(amt) : asMoney(stakes.trim());
   // With money and different odds, what they owe you is worked out from your stake and the line.
-  const theirStake = money ? dollars(!odds ? amt : maker ? String(win) : theirAmt) : theirStakes.trim();
+  const theirStake = money ? dollars(!odds ? amt : maker ? String(win) : theirAmt) : asMoney(theirStakes.trim());
 
   const idx = ORDER.indexOf(step);
   const them = who?.name.split(' ')[0] ?? 'Them';
@@ -152,7 +153,8 @@ export default function NewBet() {
       const b = await api.createBet({
         takerPhone: who.phone, takerId: who.profileId, takerName: who.name, terms: terms.trim(), makerCall: mine.trim(), takerCall: theirs.trim(),
         stakes: mineStake, takerStakes: odds ? theirStake : null,
-        stakesKind: money ? 'cash' : odds ? 'other' : kind, settleBy: when.date, settleLabel: when.rough ?? null, visibility,
+        // A typed number in "Something else" is still money ("25" was saved as "$25" above).
+        stakesKind: money || (mineStake.startsWith('$') && (!odds || theirStake.startsWith('$'))) ? 'cash' : odds ? 'other' : kind, settleBy: when.date, settleLabel: when.rough ?? null, visibility,
         oddsLine: money && odds && maker && odd !== 100 ? oddsLabel(odd) : null,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});

@@ -54,7 +54,14 @@ export default function Home() {
     const done = views.filter((v) => v.closed).sort(by);
     const debts = views.filter((v) => (v.bet.status === 'owed' || v.bet.status === 'paying') && v.iWon !== null);
     const decided = views.filter((v) => ['owed', 'paying', 'paid'].includes(v.bet.status));
+    // Cash still riding: bets both sides shook that aren't decided yet. A stake that's just an amount
+    // ("$25", or "25" from before the money box) counts; dares and dinners don't.
+    const cash = (s: string) => (/^\s*\$?\s*\d[\d,]*(\.\d+)?\s*$/.test(s) ? Number(s.replace(/[^\d.]/g, '')) || 0 : 0);
+    const riding = views.filter((v) => ['live', 'called', 'disputed'].includes(v.bet.status));
+    const risk = riding.reduce((n, v) => n + cash(v.myStake), 0);
+    const toWin = riding.reduce((n, v) => n + cash(v.theirStake), 0);
     return {
+      risk, toWin,
       yourMove, live, collect, waiting, done,
       owedToMe: debts.filter((v) => v.iWon), iOwe: debts.filter((v) => v.iWon === false),
       w: decided.filter((v) => v.iWon).length, l: decided.filter((v) => v.iWon === false).length,
@@ -105,7 +112,7 @@ export default function Home() {
         {tab === 'yours' ? (
           empty ? <Empty /> : (
             <>
-              <TheTab owed={g.owedToMe} owe={g.iOwe} w={g.w} l={g.l} live={g.live.length} nameFor={nameFor} />
+              <TheTab owed={g.owedToMe} owe={g.iOwe} w={g.w} l={g.l} live={g.live.length} risk={g.risk} toWin={g.toWin} nameFor={nameFor} />
               <Section title="Your move" accent={t.brand} items={g.yourMove} />
               <Section title="Collect" items={g.collect} />
               <Section title="Live" items={g.live} />
@@ -144,9 +151,11 @@ export default function Home() {
   );
 }
 
+const usd = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+
 /** The tab, said out loud: who owes whom, in one or two sentences. */
-function TheTab({ owed, owe, w, l, live, nameFor }: {
-  owed: BetView[]; owe: BetView[]; w: number; l: number; live: number; nameFor: (p: string, id?: string | null) => string;
+function TheTab({ owed, owe, w, l, live, risk, toWin, nameFor }: {
+  owed: BetView[]; owe: BetView[]; w: number; l: number; live: number; risk: number; toWin: number; nameFor: (p: string, id?: string | null) => string;
 }) {
   const t = useTheme();
   const lines = [
@@ -167,6 +176,7 @@ function TheTab({ owed, owe, w, l, live, nameFor }: {
       )}
       <T v="mono" c={t.ink3}>
         {lines.length > 3 ? `+${lines.length - 3} more  ·  ` : ''}{w}–{l} lifetime  ·  {live} live
+        {risk > 0 ? `  ·  ${usd(risk)} at risk to win ${usd(toWin)}` : ''}
       </T>
     </View>
   );

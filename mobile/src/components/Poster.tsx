@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { dueLabel, fmtDate } from '@/lib/bets';
+import { asMoney, dueLabel, fmtDate } from '@/lib/bets';
 import { font } from '@/lib/theme';
 import { Avatar, T } from './ui';
 
@@ -24,6 +24,8 @@ export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, s
   line?: string | null;
 }) {
   const rule = { height: StyleSheet.hairlineWidth * 2, backgroundColor: sub, opacity: 0.5 };
+  stakes = asMoney(stakes);
+  theirStakes = theirStakes ? asMoney(theirStakes) : theirStakes;
   const uneven = !!theirStakes && theirStakes !== stakes;
   const themFirst = first(them.name);
   return (

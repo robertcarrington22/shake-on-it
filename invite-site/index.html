@@ -210,7 +210,9 @@ async function load() {
     $('takerCall').textContent = bet.taker_call;
     $('moneyBox').innerHTML = '';
     const box = $('moneyBox');
-    const cell = (label, value) => { const d = document.createElement('div'); d.className = 'row';
+    // A stake that's only a number is money: "25" reads as "$25".
+    const money = (v) => (/^\s*\d[\d,]*(\.\d+)?\s*$/.test(v ?? '') ? '$' + String(v).trim() : v);
+    const cell = (label, value) => { value = money(value); const d = document.createElement('div'); d.className = 'row';
       const l = document.createElement('span'); l.className = 'mono'; l.textContent = label;
       const v = document.createElement('span'); v.className = 'big'; v.textContent = value; d.append(l, v); return d; };
     if (bet.even) box.append(cell('loser owes', bet.win));
