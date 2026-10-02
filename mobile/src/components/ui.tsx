@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -50,7 +50,7 @@ export function T({ v = 'body', c, style, children, lines, center }: {
 export function Press({ onPress, children, style, disabled, haptic = true, scaleTo = 0.97, accessibilityLabel, flex }: {
   onPress?: () => void; children: ReactNode; style?: StyleProp<ViewStyle>; disabled?: boolean; haptic?: boolean; scaleTo?: number; accessibilityLabel?: string; flex?: number;
 }) {
-  const s = useRef(new Animated.Value(1)).current;
+  const [s] = useState(() => new Animated.Value(1));
   const to = (v: number) => Animated.spring(s, { toValue: v, useNativeDriver: true, speed: 40, bounciness: 6 }).start();
   // Flex belongs on the outer Pressable so siblings in a row share space; the inner view keeps its own size.
   const { flex: styleFlex, ...inner } = StyleSheet.flatten(style) ?? {};

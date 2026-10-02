@@ -20,9 +20,13 @@ export default function Friends() {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<PersonLite[]>([]);
 
+  // Too short to search: clear during render rather than in the effect.
+  const tooShort = q.trim().length < 2;
+  if (tooShort && results.length) setResults([]);
+
   useEffect(() => {
     const s = q.trim();
-    if (s.length < 2) return setResults([]);
+    if (s.length < 2) return;
     const id = setTimeout(() => api.searchPeople(s).then(setResults).catch(() => setResults([])), 250);
     return () => clearTimeout(id);
   }, [q]);

@@ -40,8 +40,8 @@ export default function Home() {
     }, [tab, loadFeed]),
   );
   useEffect(() => {
-    if (tab === 'friends' && feed === null) loadFeed();
-  }, [tab, feed, loadFeed]);
+    if (tab === 'friends' && feed === null) api.feed().catch(() => []).then(setFeed);
+  }, [tab, feed]);
 
   const g = useMemo(() => {
     const by = (a: BetView, b: BetView) => b.bet.updated_at.localeCompare(a.bet.updated_at);

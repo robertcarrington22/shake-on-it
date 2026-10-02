@@ -21,8 +21,8 @@ export function ShakeToAccept({ theirName, onAccept, disabled, field }: { theirN
   const [w, setW] = useState(0);
   const done = useRef(false);
   const last = useRef(0);
-  const wiggle = useRef(new Animated.Value(0)).current;
-  const hold = useRef(new Animated.Value(0)).current;
+  const [wiggle] = useState(() => new Animated.Value(0));
+  const [hold] = useState(() => new Animated.Value(0));
   const holdAnim = useRef<Animated.CompositeAnimation | null>(null);
   const ticks = useRef<ReturnType<typeof setInterval> | null>(null);
 

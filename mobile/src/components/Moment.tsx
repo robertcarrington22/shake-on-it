@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, Modal, StyleSheet, Text } from 'react-native';
 import { font } from '@/lib/theme';
 
@@ -7,8 +7,8 @@ import { font } from '@/lib/theme';
  * Slams in, holds, gets out of the way.
  */
 export function Moment({ visible, color, title, sub, onDone }: { visible: boolean; color: string; title: string; sub: string; onDone: () => void }) {
-  const scale = useRef(new Animated.Value(1.5)).current;
-  const fade = useRef(new Animated.Value(0)).current;
+  const [scale] = useState(() => new Animated.Value(1.5));
+  const [fade] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!visible) return;

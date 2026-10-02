@@ -5,6 +5,7 @@ import type { Api, Session } from './api';
 import type { Bet as PublicBet, BetDetail, BetEvent, Card, Comment, LeaderRow, Match, NewBet, Outcome, PersonLite, Profile, UserProfile } from './types';
 import { cashAmount } from './venmo';
 import { localPush } from './localPush';
+import { owedOf } from './bets';
 
 // Internally the demo keeps both numbers (like the database does); the app only ever gets `safe()` copies.
 type Bet = Omit<PublicBet, 'their_phone'> & { maker_phone: string; taker_phone: string; taker_phone_entered: boolean };
@@ -12,7 +13,6 @@ function safe(b: Bet): PublicBet {
   const { maker_phone: _m, taker_phone, taker_phone_entered, ...rest } = b;
   return { ...rest, their_phone: b.maker_id === 'me' && taker_phone_entered ? taker_phone : null };
 }
-import { owedOf } from './bets';
 
 type Person = Profile & { phone: string };
 const ME: Person = { id: 'me', phone: '12125550100', name: '', avatar_url: null };

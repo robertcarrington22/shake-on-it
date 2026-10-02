@@ -104,12 +104,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await api.followMany(ids).catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (!session || !profile) {
+  // Signing out clears the feed; done during render so there's no stale frame.
+  const signedIn = !!session && !!profile;
+  const [wasSignedIn, setWasSignedIn] = useState(signedIn);
+  if (signedIn !== wasSignedIn) {
+    setWasSignedIn(signedIn);
+    if (!signedIn) {
       setBets([]);
       setLoading(true);
-      return;
     }
+  }
+
+  useEffect(() => {
+    if (!session || !profile) return;
+    // refresh() only sets state after its first await; the rule can't see through async callbacks.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     refresh();
     loadContacts(false);
     // Realtime changes arrive in bursts (bet row + event row); coalesce into one refetch.

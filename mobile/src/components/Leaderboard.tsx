@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { api } from '@/lib/api';
@@ -65,18 +65,18 @@ export function Leaderboard() {
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
   const [err, setErr] = useState('');
 
-  const load = useCallback(async () => {
+  // A new window clears the old error right away, before its fetch lands.
+  const [errWin, setErrWin] = useState(win);
+  if (errWin !== win) {
+    setErrWin(win);
     setErr('');
-    try {
-      setRows(await api.leaderboard(win));
-    } catch (e) {
+  }
+  useEffect(() => {
+    api.leaderboard(win).then(setRows, (e) => {
       setErr((e as Error).message);
       setRows([]);
-    }
+    });
   }, [win]);
-  useEffect(() => {
-    load();
-  }, [load]);
 
   const cfg = BOARDS[board];
   const ranked = useMemo(() => (rows ?? []).filter(cfg.eligible).sort(cfg.sort), [rows, cfg]);

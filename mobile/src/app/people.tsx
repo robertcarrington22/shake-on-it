@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
 import { landHome } from '@/lib/landing';
 import { enablePush, pushStatus } from '@/lib/push';
 import { useTheme } from '@/lib/theme';
@@ -22,10 +21,13 @@ export default function People() {
   const found = people.filter((p) => p.onApp && p.profileId);
 
   // Everyone found starts selected; most people want to follow all their friends.
-  useEffect(() => {
+  // Re-picked whenever the step or the number found changes (state adjusted during render, not in an effect).
+  const pickKey = `${step}:${found.length}`;
+  const [pickedFor, setPickedFor] = useState('');
+  if (pickedFor !== pickKey) {
+    setPickedFor(pickKey);
     if (step === 'follow') setPicked(new Set(found.map((p) => p.profileId!)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, found.length]);
+  }
 
   const next = async () => {
     const s = await pushStatus().catch(() => 'unsupported' as const);
