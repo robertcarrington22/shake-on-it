@@ -4,6 +4,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/api';
 import { ago } from '@/lib/bets';
 import { groupLink } from '@/lib/invite';
+import { FEATURES } from '@/lib/features';
 import { messageMenu } from '@/lib/safety';
 import { font, useTheme } from '@/lib/theme';
 import type { Balance, GroupDetail, GroupMessage, Pool, Season, SeasonLength } from '@/lib/types';
@@ -180,8 +181,10 @@ export default function GroupPage() {
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <Btn label="Throw out a bet" kind="brand" style={{ flex: 1 }}
           onPress={() => router.push({ pathname: '/new', params: { group: g.id, gname: g.name } })} />
-        <Btn label="Everyone picks" kind="ink" style={{ flex: 1 }}
-          onPress={() => router.push({ pathname: '/pools/new', params: { group: g.id, gname: g.name } })} />
+        {FEATURES.pools ? (
+          <Btn label="Everyone picks" kind="ink" style={{ flex: 1 }}
+            onPress={() => router.push({ pathname: '/pools/new', params: { group: g.id, gname: g.name } })} />
+        ) : null}
       </View>
     ) : null;
 
@@ -203,10 +206,10 @@ export default function GroupPage() {
             </View>
           ))}
           <T v="mono" c={t.ink3} style={{ marginLeft: 10 }}>
-            {g.members.length} {g.members.length === 1 ? 'person' : 'people'} · season {g.season_no ?? 1}{g.muted ? ' · muted' : ''}
+            {g.members.length} {g.members.length === 1 ? 'person' : 'people'}{FEATURES.seasons ? ` · season ${g.season_no ?? 1}` : ''}{g.muted ? ' · muted' : ''}
           </T>
         </View>
-        {g.champion ? <T v="mono" c={t.brand}>👑 {g.champion.name.split(' ')[0]} won season {(g.season_no ?? 2) - 1}</T> : null}
+        {FEATURES.seasons && g.champion ? <T v="mono" c={t.brand}>👑 {g.champion.name.split(' ')[0]} won season {(g.season_no ?? 2) - 1}</T> : null}
       </View>
 
       <View style={[st.tabs, { borderBottomColor: t.line }]}>
@@ -221,7 +224,7 @@ export default function GroupPage() {
 
       {section === 'action' ? (
         <>
-          {balances.length ? (
+          {FEATURES.groupSettleUp && balances.length ? (
             <View style={{ marginTop: 22 }}>
               <T v="h1">Settle up</T>
               {balances.map((b, i) => {
@@ -257,7 +260,7 @@ export default function GroupPage() {
             )}
           </View>
 
-          <View style={{ marginTop: 28 }}>
+          {FEATURES.pools ? <View style={{ marginTop: 28 }}>
             <View style={st.head}>
               <T v="h1">Pools</T>
               <T v="mono" c={t.ink3}>everyone picks</T>
@@ -267,7 +270,7 @@ export default function GroupPage() {
             ) : (
               <T v="body" c={t.ink2} style={{ marginTop: 8 }}>No pools yet. Start a pick’em or an over/under and the whole group plays.</T>
             )}
-          </View>
+          </View> : null}
 
           <View style={{ marginTop: 28 }}>
             <T v="h1">Bets</T>
@@ -302,7 +305,7 @@ export default function GroupPage() {
         </View>
       ) : section === 'board' ? (
         <View style={{ marginTop: 22, gap: 26 }}>
-          {season ? (
+          {FEATURES.seasons && season ? (
             <View style={{ gap: 10 }}>
               <View style={st.head}>
                 <T v="h1">Season {season.season_no}</T>
@@ -340,7 +343,7 @@ export default function GroupPage() {
             </View>
           ) : null}
 
-          {season?.past.length ? (
+          {FEATURES.seasons && season?.past.length ? (
             <View style={{ gap: 8 }}>
               <T v="h1">Champions</T>
               {season.past.map((s) => (
@@ -356,7 +359,7 @@ export default function GroupPage() {
           ) : null}
 
           <View style={{ gap: 14 }}>
-            <T v="h1">All time</T>
+            {FEATURES.seasons ? <T v="h1">All time</T> : null}
             <Leaderboard groupId={g.id} />
           </View>
         </View>

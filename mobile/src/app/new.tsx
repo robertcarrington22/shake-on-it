@@ -9,6 +9,7 @@ import { inviteText, sendInvite } from '@/lib/invite';
 import { asMoney } from '@/lib/bets';
 import { pretty } from '@/lib/phone';
 import { font, radius, useTheme } from '@/lib/theme';
+import { FEATURES } from '@/lib/features';
 import { RevealContext, useKeyboardScroll } from '@/lib/keyboard';
 import type { Bet, GroupSummary, Person, StakesKind, Visibility } from '@/lib/types';
 import { useData } from '@/state/data';
@@ -315,14 +316,14 @@ export default function NewBet() {
 
           {toGroup ? (
             <View style={{ gap: 10 }}>
-              <T v="mono" c="rgba(255,255,255,0.75)">how many can take it</T>
-              <View style={st.wrap}>
+              {FEATURES.multiTakers ? <T v="mono" c="rgba(255,255,255,0.75)">how many can take it</T> : <T v="mono" c="rgba(255,255,255,0.75)">who can take it</T>}
+              {FEATURES.multiTakers ? <View style={st.wrap}>
                 {[1, 2, 3, 5].map((n) => (
                   <Press key={n} onPress={() => setSpots(n)} style={[st.whenChip, spots === n && { backgroundColor: '#FFFFFF' }]} accessibilityLabel={`${n} can take it`}>
                     <T v="bodyStrong" c={spots === n ? t.brand : '#FFFFFF'} style={{ fontSize: 15 }}>{n === 1 ? 'Just 1' : `Up to ${n}`}</T>
                   </Press>
                 ))}
-              </View>
+              </View> : null}
               <T v="small" c="rgba(255,255,255,0.85)">
                 {spots === 1
                   ? `Anyone in ${toGroup.name}. First to shake takes it.`

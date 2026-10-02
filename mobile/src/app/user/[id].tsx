@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/api';
+import { FEATURES } from '@/lib/features';
 import { personMenu } from '@/lib/safety';
 import { useTheme } from '@/lib/theme';
 import type { Crown, UserProfile } from '@/lib/types';
@@ -19,7 +20,7 @@ export default function UserPage() {
   const { follow, following } = useData();
   const [p, setP] = useState<UserProfile | null | undefined>(undefined);
   const [crowns, setCrowns] = useState<Crown[]>([]);
-  useEffect(() => { api.crowns(id).then(setCrowns).catch(() => {}); }, [id]);
+  useEffect(() => { if (FEATURES.seasons) api.crowns(id).then(setCrowns).catch(() => {}); }, [id]);
 
   const load = useCallback(() => {
     api.userProfile(id).then(setP).catch(() => setP(null));

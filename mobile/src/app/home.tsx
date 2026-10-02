@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@/lib/api';
 import type { View as BetView } from '@/lib/bets';
 import { enablePush, pushStatus, type PushStatus } from '@/lib/push';
+import { FEATURES } from '@/lib/features';
 import { font, radius, useTheme } from '@/lib/theme';
 import type { Card, GroupSummary, Pool } from '@/lib/types';
 import { useData } from '@/state/data';
@@ -38,7 +39,8 @@ export default function Home() {
   const [grabs, setGrabs] = useState<Card[]>([]);
   const [picks, setPicks] = useState<Pool[]>([]); // pools waiting on your pick
   const loadGroups = useCallback(async () => {
-    const [g, o, p] = await Promise.all([api.myGroups().catch(() => null), api.openBets().catch(() => []), api.myOpenPools().catch(() => [])]);
+    const [g, o, p] = await Promise.all([api.myGroups().catch(() => null), api.openBets().catch(() => []),
+      FEATURES.pools ? api.myOpenPools().catch(() => []) : Promise.resolve([])]);
     if (g) setGroups(g);
     setGrabs(o);
     setPicks(p);

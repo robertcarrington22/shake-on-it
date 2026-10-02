@@ -4,6 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/lib/api';
 import { ago } from '@/lib/bets';
 import { legalLink } from '@/lib/invite';
+import { FEATURES } from '@/lib/features';
 import { pretty } from '@/lib/phone';
 import { disablePushForThisDevice, enablePush, pushStatus, type PushStatus } from '@/lib/push';
 import { font, useTheme, useThemeMode } from '@/lib/theme';
@@ -22,7 +23,7 @@ export default function Me() {
   const [counts, setCounts] = useState<{ followers: number; following: number; referrals: number } | null>(null);
   const [push, setPush] = useState<PushStatus>('unsupported');
   const [crowns, setCrowns] = useState<{ group_name: string; season_no: number }[]>([]);
-  useEffect(() => { if (session) api.crowns(session.userId).then(setCrowns).catch(() => {}); }, [session]);
+  useEffect(() => { if (session && FEATURES.seasons) api.crowns(session.userId).then(setCrowns).catch(() => {}); }, [session]);
 
   useFocusEffect(
     useCallback(() => {
