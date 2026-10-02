@@ -112,7 +112,9 @@ export default function NewBet() {
   const [kind, setKind] = useState<StakesKind>('other');
   const [money, setMoney] = useState(true); // stakes are a dollar amount, or a task you type
   const [amt, setAmt] = useState(''); // what I owe if I lose, in dollars (money mode)
-  const [line, setLine] = useState(EVEN); // index into LADDER: your side's odds (money + odds)
+  const [theirAmt, setTheirAmt] = useState(''); // what they owe if they lose, typed (money + odds)
+  const [maker, setMaker] = useState(false); // odds maker open: the line sets their amount instead of typing it
+  const [line, setLine] = useState(EVEN); // index into LADDER: your side's odds (money + odds + maker)
   const [when, setWhen] = useState<When>(WHENEVER);
   const [timing, setTiming] = useState(false); // timing choices open on the review screen
   const [described, setDescribed] = useState(''); // "after the Super Bowl"
@@ -127,7 +129,7 @@ export default function NewBet() {
   const win = payout(Number(amt) || 0, odd);
   const mineStake = money ? dollars(amt) : stakes.trim();
   // With money and different odds, what they owe you is worked out from your stake and the line.
-  const theirStake = money ? dollars(odds ? String(win) : amt) : theirStakes.trim();
+  const theirStake = money ? dollars(!odds ? amt : maker ? String(win) : theirAmt) : theirStakes.trim();
 
   const idx = ORDER.indexOf(step);
   const them = who?.name.split(' ')[0] ?? 'Them';
@@ -425,26 +427,43 @@ export default function NewBet() {
               <View style={{ gap: 22 }}>
                 {money ? (
                   <>
-                    <Field label="you risk" value={amt ? `$${amt}` : ''} onChangeText={(v) => setAmt(cleanAmount(v))} placeholder="$10" keyboardType="decimal-pad" big accessibilityLabel="Amount you risk" />
-                    {/* Make the odds: step toward long shot (+) or favorite (-) depending on how likely your side is. */}
-                    <View style={{ gap: 10 }}>
-                      <T v="mono" c={t.ink2}>your odds</T>
-                      <View style={st.oddsRow}>
-                        <Press onPress={() => setLine((i) => Math.max(0, i - 1))} disabled={line === 0}
-                          style={[st.step, { borderColor: t.line, opacity: line === 0 ? 0.35 : 1 }]} accessibilityLabel="More likely: shorter odds">
-                          <Text style={[st.stepText, { color: t.ink }]}>−</Text>
-                        </Press>
-                        <View style={{ flex: 1, alignItems: 'center' }}>
-                          <Text style={[st.oddsNum, { color: odd === 100 ? t.ink : t.brand }]}>{oddsLabel(odd)}</Text>
-                          <T v="mono" c={t.ink2}>{Math.round(chance(odd) * 100)}% · {feel(chance(odd))}</T>
+                    {!maker ? (
+                      <>
+                        {/* Plain version first: just say what each side owes. */}
+                        <Field label={`if you lose, you owe ${them.toLowerCase()}`} value={amt ? `$${amt}` : ''} onChangeText={(v) => setAmt(cleanAmount(v))} placeholder="$50" keyboardType="decimal-pad" big />
+                        <Field label={`if ${them.toLowerCase()} loses, they owe you`} value={theirAmt ? `$${theirAmt}` : ''} onChangeText={(v) => setTheirAmt(cleanAmount(v))} placeholder="$10" keyboardType="decimal-pad" big />
+                        <View style={{ gap: 6 }}>
+                          <Btn label="Create odds" kind="outline" onPress={() => setMaker(true)} />
+                          <T v="small" c={t.ink2} center>Know your odds? Set a line like +250 and we’ll do the math.</T>
                         </View>
-                        <Press onPress={() => setLine((i) => Math.min(LADDER.length - 1, i + 1))} disabled={line === LADDER.length - 1}
-                          style={[st.step, { borderColor: t.line, opacity: line === LADDER.length - 1 ? 0.35 : 1 }]} accessibilityLabel="Less likely: longer odds">
-                          <Text style={[st.stepText, { color: t.ink }]}>+</Text>
+                      </>
+                    ) : (
+                      <>
+                        <Field label="you risk" value={amt ? `$${amt}` : ''} onChangeText={(v) => setAmt(cleanAmount(v))} placeholder="$10" keyboardType="decimal-pad" big accessibilityLabel="Amount you risk" />
+                        {/* Make the odds: step toward long shot (+) or favorite (-) depending on how likely your side is. */}
+                        <View style={{ gap: 10 }}>
+                          <T v="mono" c={t.ink2}>your odds</T>
+                          <View style={st.oddsRow}>
+                            <Press onPress={() => setLine((i) => Math.max(0, i - 1))} disabled={line === 0}
+                              style={[st.step, { borderColor: t.line, opacity: line === 0 ? 0.35 : 1 }]} accessibilityLabel="More likely: shorter odds">
+                              <Text style={[st.stepText, { color: t.ink }]}>−</Text>
+                            </Press>
+                            <View style={{ flex: 1, alignItems: 'center' }}>
+                              <Text style={[st.oddsNum, { color: odd === 100 ? t.ink : t.brand }]}>{oddsLabel(odd)}</Text>
+                              <T v="mono" c={t.ink2}>{Math.round(chance(odd) * 100)}% · {feel(chance(odd))}</T>
+                            </View>
+                            <Press onPress={() => setLine((i) => Math.min(LADDER.length - 1, i + 1))} disabled={line === LADDER.length - 1}
+                              style={[st.step, { borderColor: t.line, opacity: line === LADDER.length - 1 ? 0.35 : 1 }]} accessibilityLabel="Less likely: longer odds">
+                              <Text style={[st.stepText, { color: t.ink }]}>+</Text>
+                            </Press>
+                          </View>
+                          <T v="small" c={t.ink2} center>Long shot? Tap +. Sure thing? Tap −.</T>
+                        </View>
+                        <Press onPress={() => setMaker(false)} accessibilityLabel="Type both amounts instead">
+                          <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>Type both amounts instead</T>
                         </Press>
-                      </View>
-                      <T v="small" c={t.ink2} center>Long shot? Tap +. Sure thing? Tap −.</T>
-                    </View>
+                      </>
+                    )}
                   </>
                 ) : (
                   <>
