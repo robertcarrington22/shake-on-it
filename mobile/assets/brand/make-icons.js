@@ -6,56 +6,33 @@ const path = require('path');
 const { Resvg } = require(process.env.RESVG_PATH || '@resvg/resvg-js');
 
 const ORANGE = '#FF4F17';
-const INK = '#0E0D0B';
 const WHITE = '#FFFFFF';
 
 /**
- * The mark: two cuffs, two hands meeting in the middle, the right hand's four fingers wrapped
- * over the left, the left thumb resting on top. `gap` is the color that separates overlapping
- * shapes (the background behind the mark); `cuff` is the sleeve color.
+ * The mark: Phosphor Icons "handshake" (fill weight), MIT license, https://phosphoricons.com.
+ * Drawn on a 256 grid; its artwork spans x 0–256, y 48–224 (center 128,136).
  */
-function mark({ gap = ORANGE, cuff = INK, hand = WHITE } = {}) {
-  return `
-  <g transform="rotate(-8 512 540)">
-    <rect x="80" y="470" width="150" height="200" rx="26" fill="${cuff}"/>
-    <rect x="205" y="490" width="420" height="160" rx="80" fill="${hand}"/>
-    <rect x="794" y="410" width="150" height="200" rx="26" fill="${cuff}"/>
-    <rect x="400" y="430" width="420" height="160" rx="80" fill="${hand}" stroke="${gap}" stroke-width="24"/>
-    <g fill="${hand}" stroke="${gap}" stroke-width="22">
-      <rect x="378" y="470" width="78" height="230" rx="39" transform="rotate(14 417 585)"/>
-      <rect x="452" y="480" width="78" height="232" rx="39" transform="rotate(14 491 596)"/>
-      <rect x="526" y="486" width="78" height="222" rx="39" transform="rotate(14 565 597)"/>
-      <rect x="600" y="490" width="78" height="200" rx="39" transform="rotate(14 639 590)"/>
-    </g>
-    <rect x="470" y="372" width="240" height="88" rx="44" fill="${hand}" stroke="${gap}" stroke-width="22" transform="rotate(-10 590 416)"/>
-  </g>`;
-}
+const HANDSHAKE =
+  'M254.3,107.91,228.78,56.85a16,16,0,0,0-21.47-7.15L182.44,62.13,130.05,48.27a8.14,8.14,0,0,0-4.1,0L73.56,62.13,48.69,49.7a16,16,0,0,0-21.47,7.15L1.7,107.9a16,16,0,0,0,7.15,21.47l27,13.51,55.49,39.63a8.06,8.06,0,0,0,2.71,1.25l64,16a8,8,0,0,0,7.6-2.1l40-40,15.08-15.08,26.42-13.21a16,16,0,0,0,7.15-21.46Zm-54.89,33.37L165,113.72a8,8,0,0,0-10.68.61C136.51,132.27,116.66,130,104,122L147.24,80h31.81l27.21,54.41Zm-41.87,41.86L99.42,168.61l-49.2-35.14,28-56L128,64.28l9.8,2.59-45,43.68-.08.09a16,16,0,0,0,2.72,24.81c20.56,13.13,45.37,11,64.91-5L188,152.66Zm-25.72,34.8a8,8,0,0,1-7.75,6.06,8.13,8.13,0,0,1-1.95-.24L80.41,213.33a7.89,7.89,0,0,1-2.71-1.25L51.35,193.26a8,8,0,0,1,9.3-13l25.11,17.94L126,208.24A8,8,0,0,1,131.82,217.94Z';
 
-// Center the mark (its visual center is ~512,540) and scale it around the canvas center.
-const placed = (scale, opts) =>
-  `<g transform="translate(512 512) scale(${scale}) translate(-512 -540)">${mark(opts)}</g>`;
-
-// One flat color with the separating gaps cut out as real holes (for OS-tinted icons):
-// the mark is drawn into a luminance mask (white shows, black gaps hide) over a white fill.
-const cutout = (scale) =>
-  `<defs><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">` +
-  `${placed(scale, { gap: '#000000', cuff: '#FFFFFF', hand: '#FFFFFF' })}</mask></defs>` +
-  `<rect width="1024" height="1024" fill="#FFFFFF" mask="url(#m)"/>`;
+// Center the mark on the 1024 canvas; `width` is the mark's width as a fraction of the canvas.
+const placed = (width, color = WHITE) =>
+  `<g transform="translate(512 512) scale(${(1024 * width) / 256}) translate(-128 -136)"><path d="${HANDSHAKE}" fill="${color}"/></g>`;
 
 const svg = (body, bg) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${bg ? `<rect width="1024" height="1024" fill="${bg}"/>` : ''}${body}</svg>`;
 
 const files = {
   // iOS / store icon: full-bleed orange (iOS rounds the corners itself)
-  'icon.png': [svg(placed(0.96), ORANGE), 1024],
+  'icon.png': [svg(placed(0.68), ORANGE), 1024],
   // Android adaptive icon: art must sit inside the center safe zone (~66%)
-  'android-icon-foreground.png': [svg(placed(0.72)), 1024],
+  'android-icon-foreground.png': [svg(placed(0.5)), 1024],
   'android-icon-background.png': [svg('', ORANGE), 1024],
   // Android 13 themed icon: one flat color, the OS tints it
-  'android-icon-monochrome.png': [svg(cutout(0.72)), 1024],
+  'android-icon-monochrome.png': [svg(placed(0.5)), 1024],
   // Splash: mark on the orange splash background set in app.json
-  'splash-icon.png': [svg(placed(0.9)), 1024],
-  'favicon.png': [svg(placed(0.96), ORANGE), 64],
+  'splash-icon.png': [svg(placed(0.62)), 1024],
+  'favicon.png': [svg(placed(0.8), ORANGE), 64],
 };
 
 const outDir = path.join(__dirname, '..');
@@ -65,7 +42,7 @@ for (const [name, [s, size]] of Object.entries(files)) {
   console.log('wrote', name, size + 'px');
 }
 // Source SVGs for the brand folder (and anything else that needs the mark)
-fs.writeFileSync(path.join(__dirname, 'logo.svg'), svg(placed(0.96), ORANGE));
-fs.writeFileSync(path.join(__dirname, 'logo-mark.svg'), svg(placed(1)));
-fs.writeFileSync(path.join(__dirname, 'logo-white.svg'), svg(cutout(1)));
+fs.writeFileSync(path.join(__dirname, 'logo.svg'), svg(placed(0.68), ORANGE));
+fs.writeFileSync(path.join(__dirname, 'logo-mark.svg'), svg(placed(0.9, ORANGE)));
+fs.writeFileSync(path.join(__dirname, 'logo-white.svg'), svg(placed(0.9)));
 console.log('wrote brand/logo.svg, brand/logo-mark.svg, brand/logo-white.svg');

@@ -43,7 +43,7 @@ export default function Welcome() {
       footer={<Btn label="Text me a code" kind="paper" big loading={busy} disabled={!key} onPress={send} />}
     >
       <View style={{ paddingTop: typing ? 8 : 28, gap: typing ? 10 : 14 }}>
-        {logo ? <Logo size={logo} gap={t.brand} /> : null}
+        {logo ? <Logo size={logo} /> : null}
         <Text style={[st.mark, typing && st.markSmall]}>{'Shake\non it.'}</Text>
         <Text style={st.tag}>Friendly bets, on the record.</Text>
       </View>
