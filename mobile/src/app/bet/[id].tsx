@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { api } from '@/lib/api';
 import { ago, type View as BetView } from '@/lib/bets';
 import { inviteText, sendInvite } from '@/lib/invite';
-import { field, font, radius, useTheme } from '@/lib/theme';
+import { field, font, useTheme } from '@/lib/theme';
 import type { BetDetail, BetEvent, Outcome } from '@/lib/types';
 import { cashAmount, openVenmo } from '@/lib/venmo';
 import { useData } from '@/state/data';
@@ -405,7 +405,8 @@ const st = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   watchers: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   msg: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  compose: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 4 },
-  composeInput: { flex: 1, fontFamily: font.semi, fontSize: 16, height: 44 },
+  // An underline, like every other field: typed text starts on the same left edge as the labels above it.
+  compose: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 2, marginTop: 2 },
+  composeInput: { flex: 1, fontFamily: font.semi, fontSize: 16, height: 44, paddingHorizontal: 0, paddingVertical: 0 },
   ev: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
 });
