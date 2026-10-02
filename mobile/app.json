@@ -27,6 +27,9 @@
       "permissions": [
         "android.permission.READ_CONTACTS",
         "android.permission.WRITE_CONTACTS",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS",
         "android.permission.RECORD_AUDIO"
       ]
     },
@@ -75,6 +78,12 @@
         "projectId": "96fcb593-c3cf-41df-90c5-329d2b866859"
       }
     },
-    "owner": "robertcarrington"
+    "owner": "robertcarrington",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/96fcb593-c3cf-41df-90c5-329d2b866859"
+    }
   }
 }
