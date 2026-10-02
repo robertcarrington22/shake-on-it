@@ -425,7 +425,26 @@ Book **one hour with a gaming attorney (~$300–600)**. Ask them to also review 
 | C | ☐ | **Sweepstakes official rules** (before any sponsored challenge) | ⚖️ gaming or promotions attorney. Free entry, alternate method of entry, eligibility (18+ or 21+, US, void where prohibited), odds, prize value, sponsor named (Apple is not a sponsor), NY/FL registration and bonding if prizes exceed $5k | ~$500–1,500 per template |
 | C | ☐ | **Use of league and team marks** | No NFL, NCAA ("March Madness," "Final Four"), or team logos in the app, ads, or affiliate rows. Use generic descriptions | $0 |
 
-## 2.7 Cost summary (year 1)
+## 2.7 Cost: the lean path (use this one)
+
+None of the paid items are legally required to launch. They reduce risk. The things that matter most (an accurate privacy policy, rate limits, moderation, never touching money) are free.
+
+| When | Item | Lean cost | Instead of |
+|---|---|---|---|
+| Now | All Gate A fixes (privacy, Terms, label, Turnstile, Twilio Fraud Guard) | **$0** | — |
+| Now | DMCA agent | **$6** | — |
+| Before 1k users | Virginia LLC (be your own registered agent; you pay the $50 annual fee next year) | **$100** | $150–300 with an agent service |
+| Before 1k users | Lawyer: a 30-minute consult through the Virginia State Bar Lawyer Referral Service (~$35), or a law-school startup/IP clinic (often free). Bring the 13 questions in 2.2 and ask only the top 3–4 | **$0–35** | $300–3,000 |
+| Before 1k users | Trademark: do the free USPTO search and the existing-app check yourself, use ™ (free) | **$0** | $700–1,850 |
+| Before charging | File the wordmark in one class (9) once there's revenue to pay for it | **$350** | 2–3 classes + opinion |
+| Before charging | Insurance: skip until revenue covers it; the LLC is the cheap shield until then | **$0** | $1.5–4k/yr |
+| Only if you do sponsored challenges | Sweepstakes rules: make the sponsor's lawyer write them, or skip that revenue line | **$0** | $500–1,500 |
+| Optional | Own domain + support@ email | ~$15 | — |
+| **Total, year 1** | | **~$140 now, ~$500 by the time you charge** | ~$3–10k |
+
+What you give up on the lean path: less personal protection before there's revenue (no insurance), and a shorter lawyer answer. Revisit the full version once Plus or a sponsor is bringing in money.
+
+### Full version (for reference, once revenue covers it)
 
 | Item | Cost |
 |---|---|
@@ -437,7 +456,7 @@ Book **one hour with a gaming attorney (~$300–600)**. Ask them to also review 
 | Trademark (2–3 classes) + optional clearance opinion | $700–1,850 |
 | Insurance (GL + E&O/cyber) | $1,500–4,000 |
 | Sweepstakes rules template (when needed) | $500–1,500 |
-| **Total** | **~$3k–10k**, mostly in Gate B/C. Gate A is nearly free |
+| **Total** | **~$3k–10k** (full version, not needed to launch) |
 
 ---
 
