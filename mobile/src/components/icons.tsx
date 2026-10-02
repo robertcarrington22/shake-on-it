@@ -12,6 +12,11 @@ export const Close = ({ size = 24, color, stroke = 2.4 }: P) => (
     <Path d="M6 6l12 12M18 6L6 18" stroke={color} strokeWidth={stroke} strokeLinecap="round" />
   </Svg>
 );
+export const Lock = ({ size = 14, color, stroke = 2.4 }: P) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" />
+  </Svg>
+);
 export const Plus = ({ size = 22, color, stroke = 2.8 }: P) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M12 5v14M5 12h14" stroke={color} strokeWidth={stroke} strokeLinecap="round" />

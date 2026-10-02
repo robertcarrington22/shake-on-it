@@ -4,6 +4,7 @@ import { dueLabel, stakesLine, type View as BetView } from '@/lib/bets';
 import { field, useTheme } from '@/lib/theme';
 import { useData } from '@/state/data';
 import { Avatar, Press, T } from './ui';
+import { Lock } from './icons';
 
 /**
  * One of your bets in a list: who and what state in color, the bet in heavy type, the stakes in the ledger face.
@@ -27,10 +28,19 @@ export function BetRow({ v, first }: { v: BetView; first?: boolean }) {
     >
       <Avatar name={name} seed={v.theirPhone} image={imageFor(v.theirPhone, v.theirId)} size={42} />
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        <T v="bodyStrong" c={statusColor} lines={1}>{v.line}</T>
+        <View style={st.top}>
+          <T v="bodyStrong" c={statusColor} lines={1} style={{ flexShrink: 1 }}>{v.line}</T>
+          {v.bet.visibility === 'private' ? (
+            // Private bets wear a tag so you know at a glance nobody else can see them.
+            <View style={[st.tag, { backgroundColor: t.sunk }]} accessibilityLabel="Private bet">
+              <Lock color={t.ink2} />
+              <T v="mono" c={t.ink2}>private</T>
+            </View>
+          ) : null}
+        </View>
         <T v="betSm" c={v.closed ? t.ink2 : t.ink} lines={3}>{v.bet.terms}</T>
         <T v="mono" c={v.overdue ? t.bad : t.ink3} lines={1}>
-          {money.toLowerCase()}{due ? `  ·  ${due}` : ''}{v.bet.visibility === 'private' ? '  ·  private' : ''}
+          {money.toLowerCase()}{due ? `  ·  ${due}` : ''}
         </T>
       </View>
     </Press>
@@ -39,4 +49,6 @@ export function BetRow({ v, first }: { v: BetView; first?: boolean }) {
 
 const st = StyleSheet.create({
   row: { flexDirection: 'row', gap: 14, paddingVertical: 16, alignItems: 'flex-start' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tag: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
 });
