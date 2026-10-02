@@ -390,13 +390,13 @@ export default function NewBet() {
               money ? (
                 <View style={{ gap: 14 }}>
                   <Field
-                    label="loser pays"
+                    label="loser owes"
                     value={amt ? `$${amt}` : ''}
                     onChangeText={(v) => setAmt(cleanAmount(v))}
                     placeholder="$25"
                     keyboardType="decimal-pad"
                     big
-                    accessibilityLabel="Amount the loser pays"
+                    accessibilityLabel="Amount the loser owes"
                   />
                   <View style={st.wrap}>
                     {AMOUNTS.map((a) => (
@@ -409,10 +409,10 @@ export default function NewBet() {
               ) : (
                 <View style={{ gap: 14 }}>
                   <Field
-                    label="loser has to"
+                    label="loser owes"
                     value={STAKES.some((s) => s.label === stakes) ? '' : stakes}
                     onChangeText={(v) => { setStakes(v); setKind('other'); }}
-                    placeholder="Wear a Duke jersey to class"
+                    placeholder="50 push-ups"
                     maxLength={120}
                   />
                   <View>
