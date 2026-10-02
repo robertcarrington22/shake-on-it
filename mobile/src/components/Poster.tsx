@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { asMoney, dueLabel, fmtDate } from '@/lib/bets';
 import { font } from '@/lib/theme';
@@ -112,18 +112,19 @@ function SideLine({ s, label, fg, sub, won, lost, verb, note }: {
   );
 }
 
-// Tap to reveal; it goes back under the ink after a few seconds, like iMessage.
+// Swipe or tap to reveal; it goes back under the ink after a few seconds, like iMessage.
 function SecretTerms({ terms, fg, sub }: { terms: string; fg: string; sub: string }) {
   const [open, setOpen] = useState(false);
+  const rubbedAt = useRef(0);
   useEffect(() => {
     if (!open) return;
     const id = setTimeout(() => setOpen(false), 8000);
     return () => clearTimeout(id);
   }, [open]);
   return (
-    <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityLabel={open ? terms : 'Private bet. Tap to reveal.'}>
-      <InvisibleInk text={terms} style={st.terms} color={fg} hidden={!open} />
-      {!open ? <T v="mono" c={sub} style={{ marginTop: 8 }}>tap to reveal</T> : null}
+    <Pressable onPress={() => { if (Date.now() - rubbedAt.current > 600) setOpen((o) => !o); }} accessibilityRole="button" accessibilityLabel={open ? terms : 'Private bet. Swipe or tap to reveal.'}>
+      <InvisibleInk text={terms} style={st.terms} color={fg} hidden={!open} onRub={() => { rubbedAt.current = Date.now(); }} />
+      {!open ? <T v="mono" c={sub} style={{ marginTop: 8 }}>swipe or tap to reveal</T> : null}
     </Pressable>
   );
 }

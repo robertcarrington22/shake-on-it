@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { dueLabel, stakesLine, type View as BetView } from '@/lib/bets';
@@ -19,10 +20,12 @@ export function BetRow({ v, first }: { v: BetView; first?: boolean }) {
   const statusColor = v.closed ? t.ink3 : f.bg === t.ink ? t.ink2 : f.bg;
   const due = v.bet.status === 'offered' || v.bet.status === 'live' ? dueLabel(v.bet.settle_by, v.bet.settle_label).toLowerCase() : null;
   const money = ['owed', 'paying', 'paid'].includes(v.bet.status) ? v.owedNow : stakesLine(v.bet, v.myOutcome);
+  // A swipe across invisible ink reveals it; the tap that ends the swipe shouldn't open the bet.
+  const rubbedAt = useRef(0);
 
   return (
     <Press
-      onPress={() => router.push({ pathname: '/bet/[id]', params: { id: v.bet.id } })}
+      onPress={() => { if (Date.now() - rubbedAt.current > 600) router.push({ pathname: '/bet/[id]', params: { id: v.bet.id } }); }}
       scaleTo={0.985}
       style={[st.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}
       accessibilityLabel={`${v.line}: ${v.bet.terms}`}
@@ -40,8 +43,8 @@ export function BetRow({ v, first }: { v: BetView; first?: boolean }) {
           ) : null}
         </View>
         {v.bet.visibility === 'private' ? (
-          // Private bets stay in invisible ink in lists; the bet page reveals them on tap.
-          <InvisibleInk text={v.bet.terms} style={V.betSm} color={v.closed ? t.ink2 : t.ink} hidden lines={3} />
+          // Private bets stay in invisible ink in lists: swipe across to peek, tap to open the bet.
+          <InvisibleInk text={v.bet.terms} style={V.betSm} color={v.closed ? t.ink2 : t.ink} hidden lines={3} onRub={() => { rubbedAt.current = Date.now(); }} />
         ) : (
           <T v="betSm" c={v.closed ? t.ink2 : t.ink} lines={3}>{v.bet.terms}</T>
         )}
