@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Join the group · Shake On It</title>
+<meta name="description" content="You're invited to a group on Shake On It.">
+<meta property="og:title" content="You’re invited to the group.">
+<meta property="og:description" content="Friendly bets, on the record. Open it to join.">
+<meta property="og:image" content="https://shake-on-it.shake-on-it.workers.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="1200">
+<meta property="og:site_name" content="Shake On It">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#FF4F17">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Schibsted+Grotesk:wght@500;700;800;900&display=swap">
+<style>
+:root {
+  --brand: #FF4F17; --ink: #0E0D0B; --white: #FFFFFF; --soft: rgba(255,255,255,.8); --rule: rgba(255,255,255,.35);
+  --display: "Schibsted Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--brand); color: var(--white); font: 500 17px/1.4 var(--display); -webkit-font-smoothing: antialiased; }
+main { max-width: 460px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 26px; }
+.mono { font: 500 13px/1.4 var(--mono); color: var(--soft); }
+h1 { margin: 0; font: 900 clamp(42px, 12vw, 64px)/.95 var(--display); letter-spacing: -.05em; overflow-wrap: anywhere; }
+.faces { display: flex; align-items: center; }
+.av { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--brand); margin-left: -10px; background: rgba(255,255,255,.25);
+  display: grid; place-items: center; font: 900 16px var(--display); object-fit: cover; }
+.av:first-child { margin-left: 0; }
+.code { font: 900 52px/1 var(--display); letter-spacing: .12em; background: rgba(255,255,255,.16); border-radius: 18px; padding: 16px 18px; text-align: center; }
+.steps { display: flex; flex-direction: column; gap: 14px; }
+.step { display: flex; gap: 12px; align-items: baseline; }
+.n { font: 900 22px var(--display); opacity: .7; }
+.btn { display: flex; align-items: center; justify-content: center; min-height: 56px; border-radius: 18px; text-decoration: none;
+  font: 800 18px var(--display); letter-spacing: -.02em; background: var(--white); color: var(--brand); border: 0; width: 100%; cursor: pointer; }
+.gone { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <div class="mono">shake on it · group invite</div>
+  <div id="found" style="display:flex;flex-direction:column;gap:14px">
+    <div class="mono" id="count">you’re invited to</div>
+    <h1 id="name">the group</h1>
+    <div class="faces" id="faces"></div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <div class="mono">your invite code</div>
+    <div class="code" id="code">······</div>
+    <button class="btn" id="copy" type="button">Copy code</button>
+  </div>
+
+  <div class="steps">
+    <div class="step"><span class="n">1</span><span>Get Shake On It and sign up with your number. <a href="/get/" style="color:#fff">Get the app</a></span></div>
+    <div class="step"><span class="n">2</span><span>Open <b>Groups</b>, tap <b>Join with code</b>, and enter the code above.</span></div>
+  </div>
+  <div class="mono" id="missing" style="display:none">That invite code doesn’t match a group anymore. Ask for a new link.</div>
+</main>
+<script>
+const SUPABASE_URL = 'https://zqbqjphxcxgomlmnahza.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_XsFxuJsyY2aY6mjeefTvbg_JSXOmowL'; // public key; the preview shows only a name, a count, and first names
+const code = (new URLSearchParams(location.search).get('c') || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 6);
+const $ = (id) => document.getElementById(id);
+$('code').textContent = code || '······';
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText(code); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = code; }
+};
+(async () => {
+  if (!code) return;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/group_preview`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_code: code }),
+    });
+    const g = await r.json();
+    if (!g || !g.name) { $('missing').style.display = 'block'; return; }
+    $('name').textContent = g.name;
+    $('count').textContent = `you’re invited to · ${g.members} ${g.members === 1 ? 'person' : 'people'}`;
+    document.title = `${g.name} · Shake On It`;
+    for (const f of g.faces || []) {
+      const el = f.avatar_url ? Object.assign(document.createElement('img'), { src: f.avatar_url, alt: f.first }) : document.createElement('div');
+      el.className = 'av';
+      if (!f.avatar_url) el.textContent = (f.first || '?')[0].toUpperCase();
+      $('faces').append(el);
+    }
+  } catch { /* the code still works without the preview */ }
+})();
+</script>
+</body>
+</html>

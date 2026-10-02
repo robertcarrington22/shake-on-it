@@ -48,3 +48,8 @@ export function groupInviteText(groupName: string, fromName: string): string {
   return `${me} added you to “${groupName}” on Shake On It, where your group keeps its bets. ` +
     (BASE ? `Get the app and sign up with this number: ${BASE}` : 'Get the app and sign up with this number to join.');
 }
+
+/** A group's invite link: the web page shows the group and how to join with its code. */
+export function groupLink(code: string): string {
+  return `${BASE || 'https://shake-on-it.shake-on-it.workers.dev'}/g/?c=${encodeURIComponent(code)}`;
+}

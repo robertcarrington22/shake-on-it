@@ -77,3 +77,32 @@ export async function reportBet(betId: string) {
   await api.report('bet', betId);
   tell('Reported', 'Thanks for flagging it.');
 }
+
+/** The menu on a group chat message: report or block someone else's; delete your own (owners can delete any). */
+export function messageMenu(m: { id: number; author: { id: string; name: string } | null }, opts: { mine: boolean; owner: boolean }, after?: () => void) {
+  const first = m.author?.name.split(' ')[0] ?? 'them';
+  const options: Option[] = [];
+  if (!opts.mine && m.author) {
+    options.push({
+      text: 'Report message',
+      run: async () => {
+        await api.report('message', String(m.id));
+        tell('Reported', 'It’s hidden for you now, and we’ll review it within 24 hours.');
+        after?.();
+      },
+    });
+    options.push({ text: `Block ${first}`, destructive: true, run: () => blockPerson(m.author!.id, m.author!.name, after) });
+  }
+  if (opts.mine || opts.owner) {
+    options.push({
+      text: 'Delete message', destructive: true,
+      run: async () => {
+        if (await confirm('Delete this message?', 'It’s gone for everyone.', 'Delete')) {
+          await api.deleteGroupMessage(m.id);
+          after?.();
+        }
+      },
+    });
+  }
+  if (options.length) choose('Message', opts.mine ? 'Yours' : `From ${first}`, options);
+}

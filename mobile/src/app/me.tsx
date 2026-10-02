@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { api } from '@/lib/api';
@@ -21,6 +21,8 @@ export default function Me() {
   const { views, nameFor, imageFor, access, loadContacts, people, syncedAt, syncing, bookSize } = useData();
   const [counts, setCounts] = useState<{ followers: number; following: number; referrals: number } | null>(null);
   const [push, setPush] = useState<PushStatus>('unsupported');
+  const [crowns, setCrowns] = useState<{ group_name: string; season_no: number }[]>([]);
+  useEffect(() => { if (session) api.crowns(session.userId).then(setCrowns).catch(() => {}); }, [session]);
 
   useFocusEffect(
     useCallback(() => {
@@ -66,6 +68,9 @@ export default function Me() {
         <View style={{ gap: 4 }}>
           <T v="hero">{profile?.name}</T>
           <T v="mono" c={t.ink3}>{session ? pretty(session.phone) : ''}{profile?.venmo ? `  ·  venmo @${profile.venmo}` : ''}</T>
+          {crowns.length ? (
+            <T v="mono" c={t.brand}>👑 {crowns.slice(0, 3).map((c) => `${c.group_name} champ (season ${c.season_no})`).join(' · ')}</T>
+          ) : null}
         </View>
         <View style={st.stats}>
           <Stat n={`${w}–${l}`} label={w + l ? `${Math.round((100 * w) / (w + l))}% wins` : 'record'} />

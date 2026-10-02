@@ -148,7 +148,22 @@ export type GroupDetail = {
   invited: string[]; // names of people invited who aren't on the app yet
   open: Card[]; // still up for grabs
   bets: Card[]; // live and settled bets in the group
+  season_no?: number;
+  season_length?: SeasonLength;
+  join_code?: string;
+  champion?: PersonLite | null; // last season's champion
 };
+export type SeasonLength = 'month' | 'quarter' | 'manual';
+export type GroupMessage = { id: number; body: string; created_at: string; author: PersonLite | null };
+export type Season = {
+  season_no: number;
+  length: SeasonLength;
+  started_at: string;
+  ends_at: string | null; // null when the owner ends it by hand
+  standings: (PersonLite & { wins: number; cash: number })[];
+  past: { season_no: number; started_at: string; ended_at: string; champion: PersonLite | null; wins: number; cash_won: number }[];
+};
+export type Crown = { group_name: string; season_no: number; ended_at: string };
 /** Someone being added to a group: an app user by id, or a contact by number (they join when they sign up). */
 export type GroupInvite = { id?: string; phone?: string; name: string };
 /** An open bet thrown out to a group. */

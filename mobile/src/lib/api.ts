@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { demoApi } from './demo';
-import type { Balance, Bet, BetDetail, BetEvent, BoardWindow, Card, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDetail, Profile, UserProfile, Visibility } from './types';
+import type { Balance, Crown, GroupMessage, Season, SeasonLength, Bet, BetDetail, BetEvent, BoardWindow, Card, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDetail, Profile, UserProfile, Visibility } from './types';
 
 export type Session = { userId: string; phone: string } | null;
 
@@ -74,9 +74,21 @@ export interface Api {
   confirmPoolPaid(debtId: number): Promise<void>;
   /** What's still owed between you and each person in a group. */
   groupBalances(groupId: string): Promise<Balance[]>;
+  /* Group chat, seasons, invite codes */
+  groupChat(groupId: string): Promise<GroupMessage[]>;
+  postGroupMessage(groupId: string, body: string): Promise<void>;
+  deleteGroupMessage(messageId: number): Promise<void>;
+  groupSeason(groupId: string): Promise<Season | null>;
+  endSeason(groupId: string): Promise<void>;
+  setSeasonLength(groupId: string, length: SeasonLength): Promise<void>;
+  /** Seasons this person won, in groups you share. */
+  crowns(userId: string): Promise<Crown[]>;
+  resetJoinCode(groupId: string): Promise<string>;
+  /** Join a group with its code; returns the group id. */
+  joinGroup(code: string): Promise<string>;
 
   /** Safety: report a comment/person/bet (hides a reported comment for you), block/unblock someone. */
-  report(kind: 'comment' | 'user' | 'bet', target: string, reason?: string): Promise<void>;
+  report(kind: 'comment' | 'user' | 'bet' | 'message', target: string, reason?: string): Promise<void>;
   block(userId: string): Promise<void>;
   unblock(userId: string): Promise<void>;
   myBlocks(): Promise<PersonLite[]>;
@@ -256,6 +268,15 @@ const liveApi: Api = {
   markPoolPaid: (id) => rpc<void>('mark_pool_paid', { p_debt: id }),
   confirmPoolPaid: (id) => rpc<void>('confirm_pool_paid', { p_debt: id }),
   groupBalances: (id) => rpc<Balance[]>('group_balances', { p_group: id }),
+  groupChat: (id) => rpc<GroupMessage[]>('group_chat', { p_group: id }),
+  postGroupMessage: (id, body) => rpc<void>('post_group_message', { p_group: id, p_body: body }),
+  deleteGroupMessage: (id) => rpc<void>('delete_group_message', { p_message: id }),
+  groupSeason: (id) => rpc<Season | null>('group_season', { p_group: id }),
+  endSeason: (id) => rpc<void>('end_season', { p_group: id }),
+  setSeasonLength: (id, length) => rpc<void>('set_season_length', { p_group: id, p_length: length }),
+  crowns: (id) => rpc<Crown[]>('crowns', { p_user: id }),
+  resetJoinCode: (id) => rpc<string>('reset_join_code', { p_group: id }),
+  joinGroup: (code) => rpc<string>('join_group', { p_code: code }),
 
   report: (kind, target, reason) => rpc<void>('report', { p_kind: kind, p_target: target, p_reason: reason ?? null }),
   block: (id) => rpc<void>('block_user', { p_user: id }),

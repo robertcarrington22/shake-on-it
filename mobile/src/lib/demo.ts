@@ -2,7 +2,7 @@
 // A small social world: friends on the app bet each other in public, talk trash, and answer your bets
 // a few seconds later (with local notifications) so every flow can be felt in Expo Go.
 import type { Api, Session } from './api';
-import type { Balance, Bet as PublicBet, BetDetail, BetEvent, Card, Comment, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDebt, PoolDetail, PoolKind, PoolStatus, Profile, StakesKind, UserProfile } from './types';
+import type { Balance, Season, SeasonLength, Bet as PublicBet, BetDetail, BetEvent, Card, Comment, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDebt, PoolDetail, PoolKind, PoolStatus, Profile, StakesKind, UserProfile } from './types';
 import { cashAmount } from './venmo';
 import { localPush } from './localPush';
 import { owedOf } from './bets';
@@ -53,7 +53,16 @@ let bets: Bet[] = [];
 let events: BetEvent[] = [];
 let comments: Record<string, Comment[]> = {};
 // Groups: members by id (you are 'me'); `invited` holds names of contacts who aren't on the app yet.
-type Group = { id: string; name: string; owner: string; members: Set<string>; muted: boolean; invited: string[]; created_at: string };
+type Group = {
+  id: string; name: string; owner: string; members: Set<string>; muted: boolean; invited: string[]; created_at: string;
+  season_no: number; season_length: SeasonLength; season_start: string; join_code: string;
+  past: { season_no: number; started_at: string; ended_at: string; champion: string | null; wins: number; cash_won: number }[];
+};
+const newGroupBits = () => ({ season_no: 1, season_length: 'month' as SeasonLength, season_start: new Date().toISOString(), join_code: uid().slice(0, 6).toUpperCase(), past: [] });
+// Group chat, by group id. Reported messages are hidden for you.
+let chats: Record<string, { id: number; author: string; body: string; created_at: string }[]> = {};
+let messageId = 1;
+const hiddenMessages = new Set<number>();
 let groups: Group[] = [];
 const groupOf = (id: string | null | undefined) => groups.find((g) => g.id === id);
 const inGroup = (id: string | null | undefined, who = 'me') => !!groupOf(id)?.members.has(who);
@@ -268,8 +277,18 @@ function seed() {
 
   // ---- groups ----
   const now = Date.now();
-  const uva: Group = { id: 'g_uva', name: 'UVA Group', owner: 'me', members: new Set(['me', jake.id, priya.id, marcus.id, clyde.id]), muted: false, invited: ['Dev Patel'], created_at: iso(20) };
-  const fantasy: Group = { id: 'g_fantasy', name: 'Fantasy League', owner: marcus.id, members: new Set(['me', marcus.id, sam.id, lena.id]), muted: false, invited: [], created_at: iso(40) };
+  const uva: Group = { id: 'g_uva', name: 'UVA Group', owner: 'me', members: new Set(['me', jake.id, priya.id, marcus.id, clyde.id]), muted: false, invited: ['Dev Patel'], created_at: iso(40),
+    season_no: 2, season_length: 'month', season_start: iso(12), join_code: 'HOOS42',
+    past: [{ season_no: 1, started_at: iso(42), ended_at: iso(12), champion: clyde.id, wins: 4, cash_won: 85 }] };
+  const fantasy: Group = { id: 'g_fantasy', name: 'Fantasy League', owner: marcus.id, members: new Set(['me', marcus.id, sam.id, lena.id]), muted: false, invited: [], created_at: iso(40),
+    season_no: 1, season_length: 'quarter', season_start: iso(30), join_code: 'FFL777', past: [] };
+  chats = {
+    [uva.id]: [
+      { id: messageId++, author: jake.id, body: 'Duke covers Saturday. Book it.', created_at: iso(0, 9) },
+      { id: messageId++, author: priya.id, body: 'You said that last year', created_at: iso(0, 8) },
+      { id: messageId++, author: clyde.id, body: 'Reigning champ has entered the chat 👑', created_at: iso(0, 6) },
+    ],
+  };
   groups = [uva, fantasy];
   // Up for grabs right now: Jake threw one out to the UVA group.
   add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: '', taker_name: 'Open bet', taker_phone_entered: false,
@@ -616,12 +635,14 @@ export const demoApi: Api = {
       members: [...g.members].filter((m) => !blocked.has(m)).map((m) => ({ ...lite(m)!, role: role(m) }))
         .sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner')),
       invited: [...g.invited],
+      season_no: g.season_no, season_length: g.season_length, join_code: g.join_code,
+      champion: g.past.length ? lite(g.past[g.past.length - 1].champion) : null,
       open: inIt.filter(isUpForGrabs).sort((a, b) => (a.open_until ?? '').localeCompare(b.open_until ?? '')).map(card),
       bets: inIt.filter((b) => ACCEPTED.includes(b.status) && canView(b)).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map(card),
     };
   },
   async createGroup(name, people: GroupInvite[]) {
-    const g: Group = { id: 'g_' + uid(), name: name.trim(), owner: 'me', members: new Set(['me']), muted: false, invited: [], created_at: new Date().toISOString() };
+    const g: Group = { id: 'g_' + uid(), name: name.trim(), owner: 'me', members: new Set(['me']), muted: false, invited: [], created_at: new Date().toISOString(), ...newGroupBits() };
     groups.push(g);
     await demoApi.addToGroup(g.id, people);
     return g.id;
@@ -826,8 +847,89 @@ export const demoApi: Api = {
     })).sort((a, b) => Math.abs(b.net) - Math.abs(a.net));
   },
 
+  async groupChat(id) {
+    if (!inGroup(id)) return [];
+    return (chats[id] ?? []).filter((m) => !blocked.has(m.author) && !hiddenMessages.has(m.id))
+      .map((m) => ({ id: m.id, body: m.body, created_at: m.created_at, author: lite(m.author) }));
+  },
+  async postGroupMessage(id, body) {
+    if (!inGroup(id)) throw new Error('Group not found');
+    (chats[id] ??= []).push({ id: messageId++, author: 'me', body: body.trim(), created_at: new Date().toISOString() });
+    emit();
+    const g = groupOf(id);
+    const replier = EVERYONE.find((p) => g?.members.has(p.id) && !blocked.has(p.id));
+    if (replier) later(() => {
+      const lines = ['Big talk', 'Put money on it then', 'Screenshot this', 'We’ll see Saturday'];
+      (chats[id] ??= []).push({ id: messageId++, author: replier.id, body: lines[Math.floor(Math.random() * lines.length)], created_at: new Date().toISOString() });
+      emit();
+    }, 3500);
+  },
+  async deleteGroupMessage(mid) {
+    for (const [gid, list] of Object.entries(chats)) {
+      const m = list.find((x) => x.id === mid);
+      if (m && (m.author === 'me' || groupOf(gid)?.owner === 'me')) { chats[gid] = list.filter((x) => x !== m); emit(); return; }
+    }
+    throw new Error('You can’t delete that');
+  },
+  async groupSeason(id): Promise<Season | null> {
+    const g = groupOf(id);
+    if (!g || !g.members.has('me')) return null;
+    const since = new Date(g.season_start).getTime();
+    const wins = new Map<string, { wins: number; cash: number }>();
+    bets.filter((b) => ['owed', 'paying', 'paid'].includes(b.status) && (b.outcome === 'maker' || b.outcome === 'taker') && b.taker_id
+      && g.members.has(b.maker_id) && g.members.has(b.taker_id) && new Date(b.settled_at ?? 0).getTime() >= since)
+      .forEach((b) => {
+        const w = (b.outcome === 'maker' ? b.maker_id : b.taker_id)!;
+        const cur = wins.get(w) ?? { wins: 0, cash: 0 };
+        cur.wins += 1; cur.cash += cashAmount(owedOf(b)) ?? 0;
+        wins.set(w, cur);
+      });
+    const ends = g.season_length === 'manual' ? null
+      : new Date(since + (g.season_length === 'quarter' ? 91 : 30) * 864e5).toISOString();
+    return {
+      season_no: g.season_no, length: g.season_length, started_at: g.season_start, ends_at: ends,
+      standings: [...wins].filter(([u]) => !blocked.has(u)).map(([u, v]) => ({ ...lite(u)!, ...v })).sort((a, b) => b.wins - a.wins || b.cash - a.cash),
+      past: [...g.past].reverse().map((s) => ({ ...s, champion: lite(s.champion) })),
+    };
+  },
+  async endSeason(id) {
+    const g = groupOf(id);
+    if (!g || g.owner !== 'me') throw new Error('Only the group’s owner can end the season');
+    const s = await demoApi.groupSeason(id);
+    const top = s?.standings[0];
+    g.past.push({ season_no: g.season_no, started_at: g.season_start, ended_at: new Date().toISOString(), champion: top?.id ?? null, wins: top?.wins ?? 0, cash_won: top?.cash ?? 0 });
+    g.season_no += 1;
+    g.season_start = new Date().toISOString();
+    emit();
+  },
+  async setSeasonLength(id, length) {
+    const g = groupOf(id);
+    if (!g || g.owner !== 'me') throw new Error('Only the group’s owner can change seasons');
+    g.season_length = length;
+    emit();
+  },
+  async crowns(userId) {
+    return groups.filter((g) => g.members.has('me') || userId === 'me')
+      .flatMap((g) => g.past.filter((s) => s.champion === userId).map((s) => ({ group_name: g.name, season_no: s.season_no, ended_at: s.ended_at })));
+  },
+  async resetJoinCode(id) {
+    const g = groupOf(id);
+    if (!g || g.owner !== 'me') throw new Error('Only the group’s owner can reset the link');
+    g.join_code = uid().slice(0, 6).toUpperCase();
+    emit();
+    return g.join_code;
+  },
+  async joinGroup(code) {
+    const g = groups.find((x) => x.join_code === code.trim().toUpperCase());
+    if (!g) throw new Error('That code doesn’t match a group');
+    g.members.add('me');
+    emit();
+    return g.id;
+  },
+
   async report(kind, target) {
     if (kind === 'comment') hidden.add(Number(target));
+    if (kind === 'message') hiddenMessages.add(Number(target));
     emit();
   },
   async block(id) {

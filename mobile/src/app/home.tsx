@@ -221,6 +221,10 @@ function GroupsPage({ groups }: { groups: GroupSummary[] | null }) {
         <T v="display">Groups</T>
         <Btn label="New group" kind="ink" onPress={() => router.push('/groups/new')} />
       </View>
+      <Press onPress={() => router.push('/groups/join')} scaleTo={0.99} style={[st.find, { borderColor: t.line }]} accessibilityLabel="Join with code">
+        <T v="bodyStrong" c={t.ink2} style={{ flex: 1 }}>Got an invite code? Join with code</T>
+        <T v="bodyStrong" c={t.brand}>Join</T>
+      </Press>
       {groups.length === 0 ? (
         <View style={{ gap: 10 }}>
           <T v="body" c={t.ink2}>Make a group for the people you always bet with. Bets in a group are only for the group, and you can throw a bet out to everyone: first to shake takes it.</T>

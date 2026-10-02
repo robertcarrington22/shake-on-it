@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { api } from '@/lib/api';
 import { personMenu } from '@/lib/safety';
 import { useTheme } from '@/lib/theme';
-import type { UserProfile } from '@/lib/types';
+import type { Crown, UserProfile } from '@/lib/types';
 import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
 import { FeedRow } from '@/components/FeedRow';
@@ -18,6 +18,8 @@ export default function UserPage() {
   const { session } = useSession();
   const { follow, following } = useData();
   const [p, setP] = useState<UserProfile | null | undefined>(undefined);
+  const [crowns, setCrowns] = useState<Crown[]>([]);
+  useEffect(() => { api.crowns(id).then(setCrowns).catch(() => {}); }, [id]);
 
   const load = useCallback(() => {
     api.userProfile(id).then(setP).catch(() => setP(null));
@@ -81,6 +83,9 @@ export default function UserPage() {
         <View style={{ gap: 4 }}>
           <T v="hero">{name}</T>
           {p.follows_me ? <T v="mono" c={t.brand}>follows you</T> : null}
+          {crowns.length ? (
+            <T v="mono" c={t.brand}>👑 {crowns.slice(0, 3).map((c) => `${c.group_name} champ (season ${c.season_no})`).join(' · ')}</T>
+          ) : null}
         </View>
         <View style={st.stats}>
           <Stat n={`${p.wins}–${p.losses}`} label={total ? `${Math.round((100 * p.wins) / total)}% wins` : 'record'} />
