@@ -12,7 +12,30 @@ export const Close = ({ size = 24, color, stroke = 2.4 }: P) => (
     <Path d="M6 6l12 12M18 6L6 18" stroke={color} strokeWidth={stroke} strokeLinecap="round" />
   </Svg>
 );
-export const Lock = ({ size = 14, color, stroke = 2.4 }: P) => (
+/* Home tabs: bold rounded strokes like the rest; `on` fills the shape for the open tab. */
+type TabIcon = { size?: number; color: string; on?: boolean };
+export const HomeIcon = ({ size = 26, color, on }: TabIcon) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Path d="M3.5 10.5L12 3.5l8.5 7V20a.5.5 0 0 1-.5.5h-5v-6h-6v6H4a.5.5 0 0 1-.5-.5z" fill={on ? color : 'none'}
+      stroke={color} strokeWidth={2.4} strokeLinejoin="round" />
+  </Svg>
+);
+export const FriendsIcon = ({ size = 26, color, on }: TabIcon) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <Circle cx={9} cy={8} r={3.4} fill={on ? color : 'none'} stroke={color} strokeWidth={2.4} />
+    <Path d="M2.5 20.5c0-3.6 2.9-6.3 6.5-6.3s6.5 2.7 6.5 6.3z" fill={on ? color : 'none'} stroke={color} strokeWidth={2.4} strokeLinejoin="round" />
+    <Path d="M16 4.9a3.2 3.2 0 0 1 0 6.2M18 14.6c2.1.7 3.5 2.9 3.5 5.9" stroke={color} strokeWidth={2.4} strokeLinecap="round" />
+  </Svg>
+);
+export const BoardIcon = ({ size = 26, color, on }: TabIcon) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    {/* A podium: winner in the middle. */}
+    <Path d="M9.2 4.5h5.6v16H9.2zM3 11h6.2v9.5H3zM14.8 14h6.2v6.5h-6.2z" fill={on ? color : 'none'}
+      stroke={color} strokeWidth={2.4} strokeLinejoin="round" />
+  </Svg>
+);
+
+export const Lock =({ size = 14, color, stroke = 2.4 }: P) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
     <Path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" />
   </Svg>

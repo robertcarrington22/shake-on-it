@@ -13,11 +13,12 @@ import { useSession } from '@/state/session';
 import { BetRow } from '@/components/BetRow';
 import { FeedRow } from '@/components/FeedRow';
 import { Leaderboard } from '@/components/Leaderboard';
-import { Plus, Search } from '@/components/icons';
+import { BoardIcon, FriendsIcon, HomeIcon, Plus, Search } from '@/components/icons';
 import { Avatar, Btn, Press, T } from '@/components/ui';
 
 type Tab = 'yours' | 'friends' | 'board';
 const TAB_LABEL: Record<Tab, string> = { yours: 'Home', friends: 'Friends', board: 'Board' };
+const TAB_ICON = { yours: HomeIcon, friends: FriendsIcon, board: BoardIcon } as const;
 
 export default function Home() {
   const t = useTheme();
@@ -74,8 +75,11 @@ export default function Home() {
       <View style={[st.bar, { paddingTop: ins.top + 10 }]}>
         <View style={st.tabs}>
           {(['yours', 'friends', 'board'] as Tab[]).map((k) => (
-            <Press key={k} onPress={() => setTab(k)} haptic={tab !== k} scaleTo={0.96} accessibilityLabel={TAB_LABEL[k]}>
-              <Text style={[st.tab, { color: tab === k ? t.ink : t.ink3 }]}>{TAB_LABEL[k]}</Text>
+            // The open tab is a filled icon plus its name; the others are just their outline icon.
+            <Press key={k} onPress={() => setTab(k)} haptic={tab !== k} scaleTo={0.96} accessibilityLabel={TAB_LABEL[k]}
+              style={st.tabBtn}>
+              {(() => { const Icon = TAB_ICON[k]; return <Icon color={t.ink} on={tab === k} />; })()}
+              {tab === k ? <Text style={[st.tab, { color: t.ink }]}>{TAB_LABEL[k]}</Text> : null}
             </Press>
           ))}
         </View>
@@ -197,7 +201,8 @@ function Empty() {
 
 const st = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 10 },
-  tabs: { flexDirection: 'row', gap: 16, alignItems: 'baseline' },
+  tabs: { flexDirection: 'row', gap: 20, alignItems: 'center' },
+  tabBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44 },
   tab: { fontFamily: font.black, fontSize: 26, letterSpacing: -1.2 },
   find: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
