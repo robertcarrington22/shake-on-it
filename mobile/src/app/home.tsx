@@ -17,7 +17,7 @@ import { Plus, Search } from '@/components/icons';
 import { Avatar, Btn, Press, T } from '@/components/ui';
 
 type Tab = 'yours' | 'friends' | 'board';
-const TAB_LABEL: Record<Tab, string> = { yours: 'Yours', friends: 'Friends', board: 'Board' };
+const TAB_LABEL: Record<Tab, string> = { yours: 'Home', friends: 'Friends', board: 'Board' };
 
 export default function Home() {
   const t = useTheme();
