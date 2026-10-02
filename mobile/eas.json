@@ -8,7 +8,8 @@
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://zqbqjphxcxgomlmnahza.supabase.co",
         "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_XsFxuJsyY2aY6mjeefTvbg_JSXOmowL",
-        "EXPO_PUBLIC_DEMO": "0"
+        "EXPO_PUBLIC_DEMO": "0",
+        "EXPO_PUBLIC_INVITE_URL": "https://shake-on-it.shake-on-it.workers.dev"
       }
     },
     "development": {

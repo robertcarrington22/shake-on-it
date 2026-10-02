@@ -1,0 +1,6 @@
+// The public invite page (invite-site/) on Cloudflare. Deploy with: npx wrangler deploy
+{
+  "name": "shake-on-it",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./invite-site" }
+}
