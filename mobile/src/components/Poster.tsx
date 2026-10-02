@@ -13,13 +13,15 @@ type Side = { name: string; seed: string; call: string; image?: string | null };
  * `me` is the viewer's side (labelled "You"); spectators pass `meLabel` with the maker's name instead.
  * `stakes` = what the `me` side owes if it loses; `theirStakes` = what the other side owes (null when even).
  */
-export function Poster({ terms, me, them, stakes, theirStakes, settleBy, settleLabel, settledAt, shookAt, winner, fg, sub, meLabel = 'You', pending, invited }: {
+export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, settleLabel, settledAt, shookAt, winner, fg, sub, meLabel = 'You', pending, invited }: {
   terms: string; me: Side; them: Side; stakes: string; theirStakes?: string | null; settleBy: string | null; settleLabel?: string | null; settledAt?: string | null;
   shookAt?: string | null; winner?: 'me' | 'them' | null; fg: string; sub: string; meLabel?: string;
   /** Not accepted yet: the challenged side "would have" their call; they haven't said it. */
   pending?: 'me' | 'them' | null;
   /** The other side isn't on the app; they were invited by text. */
   invited?: boolean;
+  /** The odds line the `me` side set with Create odds ("+250"), shown beside the payout. */
+  line?: string | null;
 }) {
   const rule = { height: StyleSheet.hairlineWidth * 2, backgroundColor: sub, opacity: 0.5 };
   const uneven = !!theirStakes && theirStakes !== stakes;
@@ -48,6 +50,12 @@ export function Poster({ terms, me, them, stakes, theirStakes, settleBy, settleL
             <T v="mono" c={sub}>to win</T>
             <Text style={[st.stakes, { color: fg }]}>{theirStakes}</Text>
           </View>
+          {line ? (
+            <View style={{ gap: 2 }}>
+              <T v="mono" c={sub}>odds</T>
+              <Text style={[st.stakes, { color: fg }]}>{line}</Text>
+            </View>
+          ) : null}
         </View>
       ) : (
         <View style={{ gap: 2 }}>

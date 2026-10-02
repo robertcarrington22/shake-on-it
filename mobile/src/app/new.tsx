@@ -223,6 +223,7 @@ export default function NewBet() {
             them={{ name: who.name, seed: who.phone || who.profileId || 'x', call: theirs.trim(), image: who.image }}
             stakes={mineStake}
             theirStakes={odds ? theirStake : null}
+            line={money && odds && maker && odd !== 100 ? oddsLabel(odd) : null}
             settleBy={when.date}
             settleLabel={when.rough ?? null}
             pending="them"
