@@ -16,6 +16,7 @@ import { OpenBetRow } from '@/components/OpenBetRow';
 import { PoolRow } from '@/components/PoolRow';
 import { NavButton, Screen } from '@/components/Screen';
 import { Avatar, Btn, Press, T } from '@/components/ui';
+import { gripTag } from '@/components/Grip';
 
 type Opt = { text: string; destructive?: boolean; run: () => void | Promise<void> };
 /** A native action sheet; the web build walks the options with the browser's confirm. */
@@ -392,7 +393,9 @@ export default function GroupPage() {
                 <Avatar name={m.name} seed={m.id} image={m.avatar_url} size={40} />
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <T v="h2" lines={1}>{m.id === me ? 'You' : m.name}</T>
-                  {m.role === 'owner' ? <T v="mono" c={t.ink3}>owner</T> : null}
+                  {m.role === 'owner' || gripTag(m.grip) ? (
+                    <T v="mono" c={t.ink3}>{[m.role === 'owner' ? 'owner' : '', gripTag(m.grip)].filter(Boolean).join(' · ')}</T>
+                  ) : null}
                 </View>
                 {owner && m.id !== me ? (
                   <Press onPress={() => removeMember(m)} haptic={false} accessibilityLabel={`Remove ${m.name}`}>

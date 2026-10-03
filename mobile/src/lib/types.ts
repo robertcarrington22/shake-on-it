@@ -54,7 +54,11 @@ export type Bet = {
 };
 
 /** `phone` is only ever present on your own profile. */
-export type Profile = { id: string; phone?: string; name: string; avatar_url?: string | null; venmo?: string | null; is_admin?: boolean };
+export type Profile = { id: string; phone?: string; name: string; avatar_url?: string | null; venmo?: string | null; is_admin?: boolean; grip?: Grip };
+
+/** Whether someone pays what they lose. Counts only, never amounts. */
+export type GripTier = 'firm' | 'solid' | 'loose' | 'dead' | 'new';
+export type Grip = { tier: GripTier; paid: number; debts: number; owes: number; days: number | null };
 
 export type BetEvent = {
   id: number;
@@ -144,7 +148,7 @@ export type GroupDetail = {
   role: 'owner' | 'member';
   muted: boolean;
   created_at: string;
-  members: (PersonLite & { role: 'owner' | 'member' })[];
+  members: (PersonLite & { role: 'owner' | 'member'; grip?: Grip })[];
   invited: string[]; // names of people invited who aren't on the app yet
   open: Card[]; // still up for grabs
   bets: Card[]; // live and settled bets in the group
@@ -234,6 +238,7 @@ export type UserProfile = {
   follows_me: boolean;
   /** You blocked them: the profile only shows enough to unblock. */
   i_blocked?: boolean;
+  grip?: Grip;
   wins: number;
   losses: number;
   bets: Card[];

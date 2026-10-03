@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { demoApi } from './demo';
-import type { Balance, Crown, GroupInviteIn, GroupMessage, ModReport, Season, SeasonLength, Bet, BetDetail, BetEvent, BoardWindow, Card, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDetail, Profile, UserProfile, Visibility } from './types';
+import type { Balance, Crown, GroupInviteIn, GroupMessage, ModReport, Season, SeasonLength, Bet, BetDetail, BetEvent, BoardWindow, Card, GroupDetail, GroupInvite, Grip, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDetail, Profile, UserProfile, Visibility } from './types';
 
 export type Session = { userId: string; phone: string } | null;
 
@@ -36,6 +36,7 @@ export interface Api {
   feed(before?: string): Promise<Card[]>;
   betView(betId: string): Promise<BetDetail | null>;
   userProfile(userId: string): Promise<UserProfile | null>;
+  grips(userIds: string[]): Promise<Record<string, Grip>>;
   searchPeople(q: string): Promise<PersonLite[]>;
   myFollows(): Promise<string[]>;
   myReferrals(): Promise<number>;
@@ -235,6 +236,7 @@ const liveApi: Api = {
   feed: (before) => rpc<Card[]>('feed', { p_before: before ?? null, p_limit: 30 }),
   betView: (id) => rpc<BetDetail | null>('bet_view', { p_bet: id }),
   userProfile: (id) => rpc<UserProfile | null>('user_profile', { p_user: id }),
+  grips: (ids) => (ids.length ? rpc<Record<string, Grip>>('grips', { p_ids: ids }) : Promise.resolve({})),
   searchPeople: (q) => rpc<PersonLite[]>('search_people', { p_q: q }),
   myFollows: () => rpc<string[]>('my_follows'),
   myReferrals: () => rpc<number>('my_referrals'),

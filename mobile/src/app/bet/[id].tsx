@@ -453,7 +453,7 @@ export default function BetPage() {
               onPress={async () => { venmoOut.current = true; await openVenmo({ handle, amount, note: `Shake On It: ${bet.terms}` }); }} />
           ) : null}
           <Btn label={`I paid ${first}`} kind={handle ? (onColor ? 'glass' : 'outline') : primary} big={!handle} loading={busy === 'paid'} onPress={() => run('paid', () => api.markPaid(bet.id))} />
-          <T v="small" c={sub} center>{first} confirms they got it, then it’s off your tab.</T>
+          <T v="small" c={sub} center>{payNudge(bet.settled_at)} {first} confirms they got it, then it’s off your tab.</T>
           {msg}
         </>
       );
@@ -504,3 +504,12 @@ const st = StyleSheet.create({
   composeInput: { flex: 1, fontFamily: font.semi, fontSize: 16, height: 44, paddingHorizontal: 0, paddingVertical: 0 },
   ev: { flexDirection: 'row', alignItems: 'baseline', gap: 10 },
 });
+
+/** Grip nudge for whoever owes: the clock that moves their badge. */
+function payNudge(settledAt: string | null) {
+  const days = settledAt ? (Date.now() - new Date(settledAt).getTime()) / 864e5 : 0;
+  if (days <= 3) return 'Pay within 3 days to keep a firm grip.';
+  if (days <= 7) return 'Pay this week before your grip goes loose.';
+  if (days <= 30) return 'Your grip is loose until this is paid.';
+  return 'Dead fish until this is paid.';
+}

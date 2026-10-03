@@ -9,6 +9,7 @@ import type { Crown, UserProfile } from '@/lib/types';
 import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
 import { FeedRow } from '@/components/FeedRow';
+import { GripCard } from '@/components/Grip';
 import { NavButton, Screen } from '@/components/Screen';
 import { Avatar, Btn, Press, T } from '@/components/ui';
 
@@ -93,6 +94,7 @@ export default function UserPage() {
           <Stat n={String(p.followers)} label="followers" />
           <Stat n={String(p.following)} label="following" />
         </View>
+        {p.grip ? <GripCard grip={p.grip} /> : null}
       </View>
 
       <View style={{ marginTop: 30 }}>

@@ -12,6 +12,8 @@ import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
 import { NavButton, Screen } from '@/components/Screen';
 import { Avatar, Btn, Press, T } from '@/components/ui';
+import { GripCard } from '@/components/Grip';
+import type { Grip } from '@/lib/types';
 
 type Rival = { phone: string; id: string | null; w: number; l: number; open: number; owesMe: number; iOwe: number; last: string };
 
@@ -20,7 +22,7 @@ export default function Me() {
   const { mode, setMode } = useThemeMode();
   const { profile, session, signOut } = useSession();
   const { views, nameFor, imageFor, access, loadContacts, people, syncedAt, syncing, bookSize } = useData();
-  const [counts, setCounts] = useState<{ followers: number; following: number; referrals: number } | null>(null);
+  const [counts, setCounts] = useState<{ followers: number; following: number; referrals: number; grip?: Grip } | null>(null);
   const [push, setPush] = useState<PushStatus>('unsupported');
   const [crowns, setCrowns] = useState<{ group_name: string; season_no: number }[]>([]);
   // Checked fresh each visit: the saved profile in memory doesn't carry the admin flag after an edit.
@@ -32,7 +34,7 @@ export default function Me() {
     useCallback(() => {
       if (!session) return;
       Promise.all([api.userProfile(session.userId), api.myReferrals().catch(() => 0)])
-        .then(([p, r]) => setCounts({ followers: p?.followers ?? 0, following: p?.following ?? 0, referrals: r }))
+        .then(([p, r]) => setCounts({ followers: p?.followers ?? 0, following: p?.following ?? 0, referrals: r, grip: p?.grip }))
         .catch(() => {});
       pushStatus().then(setPush).catch(() => {});
     }, [session]),
@@ -81,6 +83,7 @@ export default function Me() {
           <Stat n={String(counts?.followers ?? '–')} label="followers" />
           <Stat n={String(counts?.following ?? '–')} label="following" />
         </View>
+        {counts?.grip ? <GripCard grip={counts.grip} mine /> : null}
         {counts?.referrals ? (
           <T v="small" c={t.brand} style={{ fontFamily: font.bold }}>
             {counts.referrals} {counts.referrals === 1 ? 'friend' : 'friends'} joined from your bets.

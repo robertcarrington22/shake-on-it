@@ -2,7 +2,7 @@
 // A small social world: friends on the app bet each other in public, talk trash, and answer your bets
 // a few seconds later (with local notifications) so every flow can be felt in Expo Go.
 import type { Api, Session } from './api';
-import type { Balance, GroupInviteIn, ModReport, Season, SeasonLength, Bet as PublicBet, BetDetail, BetEvent, Card, Comment, GroupDetail, GroupInvite, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDebt, PoolDetail, PoolKind, PoolStatus, Profile, StakesKind, UserProfile } from './types';
+import type { Balance, GroupInviteIn, ModReport, Season, SeasonLength, Bet as PublicBet, BetDetail, BetEvent, Card, Comment, GroupDetail, GroupInvite, Grip, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDebt, PoolDetail, PoolKind, PoolStatus, Profile, StakesKind, UserProfile } from './types';
 import { cashAmount } from './venmo';
 import { localPush } from './localPush';
 import { owedOf } from './bets';
@@ -346,6 +346,23 @@ const friendFor = (b: Bet) => EVERYONE.find((f) => f.id === (b.maker_id === 'me'
 const later = (fn: () => void, ms = 2600) => setTimeout(fn, ms);
 const first = (p: Profile) => p.name.split(' ')[0];
 
+// Mirrors the server's _grip(): does this person pay what they lose?
+function gripOf(id: string): Grip {
+  const day = 864e5;
+  const debts = bets.filter((b) => ['owed', 'paying', 'paid'].includes(b.status) && (b.outcome === 'maker' || b.outcome === 'taker') && b.taker_id
+    && (b.outcome === 'maker' ? b.taker_id : b.maker_id) === id);
+  const paid = debts.filter((b) => b.status === 'paid' && b.paid_at && b.settled_at)
+    .map((b) => ({ days: (new Date(b.paid_at!).getTime() - new Date(b.settled_at!).getTime()) / day, at: new Date(b.settled_at!).getTime() }));
+  const recent = paid.filter((x) => x.at > Date.now() - 90 * day);
+  const judged = recent.length ? recent : paid;
+  const oldest = Math.max(0, ...debts.filter((b) => b.status === 'owed').map((b) => (Date.now() - new Date(b.settled_at ?? b.updated_at).getTime()) / day));
+  const fast = judged.length ? judged.filter((x) => x.days <= 3).length / judged.length : 0;
+  const sorted = paid.map((x) => x.days).sort((a, b) => a - b);
+  const mid = sorted.length ? (sorted.length % 2 ? sorted[(sorted.length - 1) / 2] : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2) : null;
+  const tier = oldest > 30 ? 'dead' : oldest > 7 ? 'loose' : paid.length < 2 ? 'new' : fast >= 0.9 && oldest <= 3 ? 'firm' : 'solid';
+  return { tier, paid: paid.length, debts: debts.length, owes: debts.filter((b) => b.status !== 'paid').length, days: mid === null ? null : Math.round(mid * 10) / 10 };
+}
+
 export const demoApi: Api = {
   demo: true,
   async getSession() {
@@ -392,7 +409,7 @@ export const demoApi: Api = {
     authListeners.forEach((l) => l(null));
   },
   async myProfile() {
-    return me ? { ...me, is_admin: true } : me;
+    return me ? { ...me, is_admin: true, grip: gripOf('me') } : me;
   },
   async saveProfile(name, avatarUrl) {
     me = { ...ME, venmo: me?.venmo ?? null, name: name.trim(), avatar_url: avatarUrl };
@@ -534,10 +551,14 @@ export const demoApi: Api = {
       following: [...follows].filter((f) => f.startsWith(`${id}>`)).length,
       i_follow: follows.has(`me>${id}`),
       follows_me: follows.has(`${id}>me`),
+      grip: gripOf(id),
       wins: decided.filter(won).length,
       losses: decided.filter((b) => !won(b)).length,
       bets: involved.filter((b) => canView(b) && ACCEPTED.includes(b.status)).sort((a, b) => b.updated_at.localeCompare(a.updated_at)).map(card),
     };
+  },
+  async grips(ids) {
+    return Object.fromEntries(ids.filter((id) => !blocked.has(id)).map((id) => [id, gripOf(id)]));
   },
   async searchPeople(q) {
     const s = q.trim().toLowerCase();
@@ -641,7 +662,7 @@ export const demoApi: Api = {
     const role = (m: string): 'owner' | 'member' => (m === g.owner ? 'owner' : 'member');
     return {
       id: g.id, name: g.name, role: role('me'), muted: g.muted, created_at: g.created_at,
-      members: [...g.members].filter((m) => !blocked.has(m)).map((m) => ({ ...lite(m)!, role: role(m) }))
+      members: [...g.members].filter((m) => !blocked.has(m)).map((m) => ({ ...lite(m)!, role: role(m), grip: gripOf(m) }))
         .sort((a, b) => Number(b.role === 'owner') - Number(a.role === 'owner')),
       invited: [...g.invited],
       season_no: g.season_no, season_length: g.season_length, join_code: g.join_code,
