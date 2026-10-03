@@ -7,6 +7,7 @@ const { Resvg } = require(process.env.RESVG_PATH || '@resvg/resvg-js');
 
 const ORANGE = '#FF4F17';
 const WHITE = '#FFFFFF';
+const INK = '#0E0D0B';
 
 /**
  * The mark: Phosphor Icons "handshake" (fill weight), MIT license, https://phosphoricons.com.
@@ -23,16 +24,16 @@ const svg = (body, bg) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">${bg ? `<rect width="1024" height="1024" fill="${bg}"/>` : ''}${body}</svg>`;
 
 const files = {
-  // iOS / store icon: white handshake, blown up, on full-bleed orange (iOS rounds the corners itself)
-  'icon.png': [svg(placed(0.84), ORANGE), 1024],
+  // iOS / store icon: black handshake, blown up, on full-bleed white (Robert, Oct 2; iOS rounds the corners itself)
+  'icon.png': [svg(placed(0.84, INK), WHITE), 1024],
   // Android adaptive icon: art must sit inside the center safe zone (~66%)
-  'android-icon-foreground.png': [svg(placed(0.5)), 1024],
-  'android-icon-background.png': [svg('', ORANGE), 1024],
+  'android-icon-foreground.png': [svg(placed(0.5, INK)), 1024],
+  'android-icon-background.png': [svg('', WHITE), 1024],
   // Android 13 themed icon: one flat color, the OS tints it
   'android-icon-monochrome.png': [svg(placed(0.5)), 1024],
   // Splash: mark on the orange splash background set in app.json
   'splash-icon.png': [svg(placed(0.62)), 1024],
-  'favicon.png': [svg(placed(0.8), ORANGE), 64],
+  'favicon.png': [svg(placed(0.8, INK), WHITE), 64],
 };
 
 const outDir = path.join(__dirname, '..');
@@ -42,7 +43,7 @@ for (const [name, [s, size]] of Object.entries(files)) {
   console.log('wrote', name, size + 'px');
 }
 // Source SVGs for the brand folder (and anything else that needs the mark)
-fs.writeFileSync(path.join(__dirname, 'logo.svg'), svg(placed(0.84), ORANGE));
+fs.writeFileSync(path.join(__dirname, 'logo.svg'), svg(placed(0.84, INK), WHITE));
 fs.writeFileSync(path.join(__dirname, 'logo-mark.svg'), svg(placed(0.9, ORANGE)));
 fs.writeFileSync(path.join(__dirname, 'logo-white.svg'), svg(placed(0.9)));
 console.log('wrote brand/logo.svg, brand/logo-mark.svg, brand/logo-white.svg');

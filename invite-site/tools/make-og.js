@@ -1,5 +1,5 @@
 // Renders the link-preview picture iMessage/WhatsApp show for an invite link (invite-site/og.png).
-// The picture is the stacked wordmark; the words under it ("You’ve been bet.") come from og:title in index.html.
+// The picture is the stacked wordmark, black on white (Robert, Oct 2); the words under it ("You’ve been bet.") come from og:title in index.html.
 // Run from the repo root:  RESVG_PATH=<path to @resvg/resvg-js> node invite-site/tools/make-og.js
 // (sharp doesn't install on win32-arm64, so this uses resvg, same as mobile/assets/brand/make-icons.js.)
 const fs = require('fs');
@@ -16,8 +16,8 @@ const lines = ['Shake.', 'On.', 'It.'];
 const top = (S - LEAD * (lines.length - 1)) / 2 + SIZE * 0.36; // optically centered block
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">
-  <rect width="${S}" height="${S}" fill="#FF4F17"/>
-  ${lines.map((l, i) => `<text x="${PAD}" y="${top + i * LEAD}" font-family="Schibsted Grotesk" font-weight="900" font-size="${SIZE}" fill="#FFFFFF" letter-spacing="-9">${l}</text>`).join('\n  ')}
+  <rect width="${S}" height="${S}" fill="#FFFFFF"/>
+  ${lines.map((l, i) => `<text x="${PAD}" y="${top + i * LEAD}" font-family="Schibsted Grotesk" font-weight="900" font-size="${SIZE}" fill="#0E0D0B" letter-spacing="-9">${l}</text>`).join('\n  ')}
 </svg>`;
 
 const png = new Resvg(svg, {
