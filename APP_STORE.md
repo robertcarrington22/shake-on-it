@@ -90,7 +90,7 @@ Tracking: **No.** No data is used to track people across apps or websites.
 > **Account deletion (5.1.1(v)):** Settings (tap your photo on Home) → Delete account.
 >
 > **Sign-in:** phone number + text code. Demo account for review:
-> Phone: **(555) 010-0001**, code: **739214** (a test number; no text is sent, so enter the code directly)
+> Phone: **(202) 555-0123**, code: **123456** (a test number; no text is sent, so enter the code directly)
 > The demo account has sample bets with a second test user so every screen has content.
 >
 > **Permissions:** Contacts are used only to show which of your contacts are on the app (numbers are matched on the server and not stored). Motion is used for "shake your phone to accept a bet". Camera and Photos are for the profile picture. Notifications are for bet updates.
@@ -110,7 +110,7 @@ Caption ideas: "Bet your friends on anything" · "Set the odds" · "Shake on it"
 ## 7. Before you press Submit
 
 - [ ] Apple Developer approved
-- [ ] Reviewer test number added in Supabase (Auth → Sign In / Providers → Phone → Test phone numbers: `15550100001=739214`)
+- [x] Reviewer test number added in Supabase (Auth → Sign In / Providers → Phone → Test phone numbers: `12025550123=123456`, valid until Apr 30, 2027)
 - [ ] Reviewer account seeded with sample bets (Claude does this after the test number exists)
 - [ ] Production build uploaded via `eas build -p ios --profile production --auto-submit`
 - [ ] App icon final (from the logo session)
