@@ -11,12 +11,13 @@ import { pretty } from '@/lib/phone';
 import { font, radius, useTheme } from '@/lib/theme';
 import { FEATURES } from '@/lib/features';
 import { RevealContext, useKeyboardScroll } from '@/lib/keyboard';
-import type { Bet, GroupSummary, Person, StakesKind, Visibility } from '@/lib/types';
+import type { Bet, Grip, GroupSummary, Person, StakesKind, Visibility } from '@/lib/types';
 import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
 import { Close, GroupsIcon, Search, Chevron } from '@/components/icons';
 import { Poster } from '@/components/Poster';
 import { Avatar, Btn, Field, Option, Press, T } from '@/components/ui';
+import { gripTag } from '@/components/Grip';
 
 // Four steps. Timing isn't a step: it's an optional line on the review screen, defaulting to "whenever".
 type Step = 'who' | 'what' | 'stakes' | 'review' | 'sent';
@@ -624,6 +625,11 @@ function Who({ people, rivals, access, selfPhone, onAllow, onPick, groups, onPic
 
   const noContacts = access !== 'granted' && access !== 'limited';
 
+  // Each friend's grip, so you see who pays before you bet them.
+  const [grips, setGrips] = useState<Record<string, Grip>>({});
+  const ids = useMemo(() => people.filter((p) => p.onApp && p.profileId).map((p) => p.profileId!).slice(0, 300), [people]);
+  useEffect(() => { api.grips(ids).then(setGrips).catch(() => {}); }, [ids]);
+
   return (
     <>
       <T v="display">Who are you betting?</T>
@@ -684,7 +690,7 @@ function Who({ people, rivals, access, selfPhone, onAllow, onPick, groups, onPic
         </View>
       ) : null}
 
-      {list.on.length > 0 && <Group title="on shake on it">{list.on.map((p, i) => <PersonRow key={p.phone} p={p} first={i === 0} onPress={() => onPick(p)} />)}</Group>}
+      {list.on.length > 0 && <Group title="on shake on it">{list.on.map((p, i) => <PersonRow key={p.phone} p={p} grip={p.profileId ? grips[p.profileId] : undefined} first={i === 0} onPress={() => onPick(p)} />)}</Group>}
       {list.off.length > 0 && <Group title="gets a text with a download link">{list.off.map((p, i) => <PersonRow key={p.phone} p={p} first={i === 0} onPress={() => onPick(p)} />)}</Group>}
       {query && !list.on.length && !list.off.length ? (
         <T v="small" c={t.ink2}>No one in your contacts by that name.</T>
@@ -703,14 +709,14 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function PersonRow({ p, onPress, first }: { p: Person; onPress: () => void; first: boolean }) {
+function PersonRow({ p, grip, onPress, first }: { p: Person; grip?: Grip; onPress: () => void; first: boolean }) {
   const t = useTheme();
   return (
     <Press onPress={onPress} scaleTo={0.99} style={[st.person, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]} accessibilityLabel={`Bet ${p.name}`}>
       <Avatar name={p.name} seed={p.phone} image={p.image} size={44} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T v="h2" lines={1}>{p.name}</T>
-        <T v="mono" c={t.ink3}>{pretty(p.phone)}</T>
+        <T v="mono" c={t.ink3} lines={1}>{[gripTag(grip), pretty(p.phone)].filter(Boolean).join(' · ')}</T>
       </View>
       {p.onApp ? <View style={[st.dot, { backgroundColor: t.brand }]} /> : null}
     </Press>
