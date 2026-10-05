@@ -31,8 +31,8 @@ const files = {
   'android-icon-background.png': [svg('', WHITE), 1024],
   // Android 13 themed icon: one flat color, the OS tints it
   'android-icon-monochrome.png': [svg(placed(0.5)), 1024],
-  // Splash: mark on the orange splash background set in app.json
-  'splash-icon.png': [svg(placed(0.62)), 1024],
+  // Splash: black mark on the white splash background set in app.json (Robert, Oct 5)
+  'splash-icon.png': [svg(placed(0.62, INK)), 1024],
   'favicon.png': [svg(placed(0.8, INK), WHITE), 64],
 };
 
