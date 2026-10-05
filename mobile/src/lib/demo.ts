@@ -5,7 +5,7 @@ import type { Api, Session } from './api';
 import type { Balance, GroupInviteIn, ModReport, Season, SeasonLength, Bet as PublicBet, BetDetail, BetEvent, Card, Comment, GroupDetail, GroupInvite, Grip, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDebt, PoolDetail, PoolKind, PoolStatus, Profile, StakesKind, UserProfile } from './types';
 import { cashAmount } from './venmo';
 import { localPush } from './localPush';
-import { owedOf } from './bets';
+import { owedOf, spreadOutcome } from './bets';
 import { FEATURES } from './features';
 
 // Internally the demo keeps both numbers (like the database does); the app only ever gets `safe()` copies.
@@ -148,7 +148,7 @@ const canView = (b: Bet) => isParty(b) || (b.visibility === 'public' && ACCEPTED
 function card(b: Bet): Card {
   return {
     id: b.id, terms: b.terms, maker_call: b.maker_call, taker_call: b.taker_call, stakes: b.stakes, taker_stakes: b.taker_stakes,
-    status: b.status, outcome: b.outcome, visibility: b.visibility, settle_by: b.settle_by, settle_label: b.settle_label, odds_line: b.odds_line ?? null, accepted_at: b.accepted_at,
+    status: b.status, outcome: b.outcome, visibility: b.visibility, settle_by: b.settle_by, settle_label: b.settle_label, odds_line: b.odds_line ?? null, spread: b.spread ?? null, accepted_at: b.accepted_at,
     settled_at: b.settled_at, created_at: b.created_at, updated_at: b.updated_at,
     group_id: b.group_id ?? null, group_name: groupOf(b.group_id)?.name ?? null, open: !!b.open, open_until: b.open_until ?? null,
     max_takers: b.max_takers ?? 1, taken_count: b.open ? takenCount(b) : 0, i_took: iTook(b), parent_id: b.parent_id ?? null,
@@ -447,7 +447,7 @@ export const demoApi: Api = {
     const b = base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: friend?.phone ?? n.takerPhone, taker_id: friend?.id ?? null,
       taker_name: n.takerName, terms: n.terms, maker_call: n.makerCall, taker_call: n.takerCall, stakes: n.stakes,
       taker_stakes: n.takerStakes && n.takerStakes !== n.stakes ? n.takerStakes : null,
-      stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel, odds_line: n.oddsLine ?? null, visibility: n.visibility, group_id: n.visibility === 'group' ? n.groupId ?? null : null,
+      stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel, odds_line: n.oddsLine ?? null, spread: n.spread ?? null, visibility: n.visibility, group_id: n.visibility === 'group' ? n.groupId ?? null : null,
       taker_phone_entered: !n.takerId || !!n.takerPhone });
     bets.push(b);
     log(b.id, 'me', 'offered');
@@ -471,6 +471,12 @@ export const demoApi: Api = {
     const b = find(id);
     log(id, 'me', 'withdrawn');
     return patch(b, { status: 'withdrawn' });
+  },
+  async callScore(id, a, b) {
+    const bet = find(id);
+    if (!bet.spread) throw new Error('This bet doesn’t have a spread');
+    const res = await demoApi.callResult(id, spreadOutcome(bet.spread, a, b));
+    return patch(find(id), { spread: { ...bet.spread, final: [a, b] } }) ?? res;
   },
   async callResult(id, outcome) {
     await wait(300);
@@ -735,7 +741,7 @@ export const demoApi: Api = {
       maker_id: 'me', maker_phone: ME.phone, taker_phone: '', taker_name: 'Open bet', taker_phone_entered: false,
       terms: n.terms.trim(), maker_call: n.makerCall.trim(), taker_call: n.takerCall.trim(), stakes: n.stakes.trim(),
       taker_stakes: n.takerStakes?.trim() || null, stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel,
-      odds_line: n.oddsLine ?? null, visibility: 'group', group_id: g.id, open: true, open_until: new Date(Date.now() + 864e5).toISOString(),
+      odds_line: n.oddsLine ?? null, spread: n.spread ?? null, visibility: 'group', group_id: g.id, open: true, open_until: new Date(Date.now() + 864e5).toISOString(),
       max_takers: n.maxTakers ?? 1,
     });
     bets.push(b);

@@ -3,7 +3,7 @@ import { AppState, Platform, StyleSheet, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { api } from '@/lib/api';
-import { ago, flipLine, timeLeft, type View as BetView } from '@/lib/bets';
+import { ago, flipLine, spreadOutcome, timeLeft, type View as BetView } from '@/lib/bets';
 import { inviteText, sendInvite } from '@/lib/invite';
 import { betMenu, commentMenu, reportBet } from '@/lib/safety';
 import { field, font, useTheme } from '@/lib/theme';
@@ -34,6 +34,9 @@ export default function BetPage() {
   const [note, setNote] = useState('');
   const [moment, setMoment] = useState<null | { title: string; sub: string; color: string }>(null);
   const [choosing, setChoosing] = useState(false);
+  // Spread bets are called from the final score.
+  const [scoreA, setScoreA] = useState('');
+  const [scoreB, setScoreB] = useState('');
   const [pulling, setPulling] = useState(false);
   const [venmoPending, setVenmoPending] = useState(false);
   const [draft, setDraft] = useState('');
@@ -153,7 +156,10 @@ export default function BetPage() {
           </View>
         </View>
 
-        <T v="h1" c={fg} style={{ marginTop: 22, marginBottom: 20 }}>{line}</T>
+        <T v="h1" c={fg} style={{ marginTop: 22, marginBottom: bet?.spread?.final ? 6 : 20 }}>{line}</T>
+        {bet?.spread?.final ? (
+          <T v="mono" c={sub} style={{ marginBottom: 20 }}>final: {bet.spread.a} {bet.spread.final[0]} · {bet.spread.b} {bet.spread.final[1]}</T>
+        ) : null}
 
         {v && bet ? (
           <Poster
@@ -385,6 +391,36 @@ export default function BetPage() {
       );
     }
     if (s === 'live' || s === 'disputed') {
+      if (choosing && bet.spread) {
+        const sp = bet.spread;
+        const ok = scoreA !== '' && scoreB !== '';
+        const o = ok ? spreadOutcome(sp, Number(scoreA), Number(scoreB)) : null;
+        const preview = !o ? 'Enter the final score.' : o === 'push' ? 'That’s a push. Nobody owes anybody.' : o === v.myOutcome ? 'You covered.' : `${first} covered.`;
+        const box = (label: string, val: string, set: (x: string) => void) => (
+          <View style={{ flex: 1, gap: 4 }}>
+            <T v="mono" c={sub} lines={1}>{label.toLowerCase()}</T>
+            <TextInput value={val} onChangeText={(x) => set(x.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" placeholder="0"
+              placeholderTextColor={sub} selectionColor={fg} accessibilityLabel={`${label} final score`}
+              style={[{ color: fg, borderBottomColor: fg, borderBottomWidth: 2, fontFamily: font.black, fontSize: 36, paddingVertical: 4 },
+                Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} />
+          </View>
+        );
+        return (
+          <>
+            <T v="h2" c={fg} center>Final score</T>
+            <View style={{ flexDirection: 'row', gap: 16 }}>
+              {box(sp.a, scoreA, setScoreA)}
+              {box(sp.b, scoreB, setScoreB)}
+            </View>
+            <T v="small" c={fg} center style={{ fontFamily: font.bold }}>{preview}</T>
+            <Btn label="Call it" kind={primary} big disabled={!ok} loading={busy === 'call'}
+              onPress={() => run('call', () => api.callScore(bet.id, Number(scoreA), Number(scoreB)), () => setChoosing(false))} />
+            <T v="small" c={sub} center>{first} confirms before it counts.</T>
+            <Btn label="Cancel" kind="ghost" color={fg} onPress={() => setChoosing(false)} />
+            {msg}
+          </>
+        );
+      }
       if (choosing) {
         return (
           <>

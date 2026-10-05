@@ -1,4 +1,4 @@
-import type { Bet, Outcome } from './types';
+import type { Bet, Outcome, Spread } from './types';
 
 type Side = 'maker' | 'taker';
 export type Tone = 'brand' | 'live' | 'good' | 'bad' | 'wait' | 'muted';
@@ -196,4 +196,15 @@ export function ago(iso: string): string {
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
   if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
   return fmtDate(iso);
+}
+
+/** "-3.5", "+7", "PK". */
+export const spreadLine = (n: number) => (n === 0 ? 'PK' : n > 0 ? `+${n}` : `-${-n}`);
+/** Each side as people say it: { a: "Duke -3.5", b: "UNC +3.5" }. */
+export const spreadSides = (s: Pick<Spread, 'a' | 'b' | 'line'>) => ({ a: `${s.a} ${spreadLine(s.line)}`, b: `${s.b} ${spreadLine(-s.line)}` });
+/** Who covered, from the maker's point of view. Mirrors call_score() on the server. */
+export function spreadOutcome(s: Spread, scoreA: number, scoreB: number): 'maker' | 'taker' | 'push' {
+  const m = scoreA + s.line - scoreB;
+  if (m === 0) return 'push';
+  return (m > 0) === (s.side === 'a') ? 'maker' : 'taker';
 }

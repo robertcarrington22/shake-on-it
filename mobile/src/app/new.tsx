@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { api } from '@/lib/api';
 import { inviteText, sendInvite } from '@/lib/invite';
-import { asMoney } from '@/lib/bets';
+import { asMoney, spreadLine, spreadSides } from '@/lib/bets';
 import { pretty } from '@/lib/phone';
 import { font, radius, useTheme } from '@/lib/theme';
 import { FEATURES } from '@/lib/features';
@@ -118,6 +118,12 @@ export default function NewBet() {
   const [mine, setMine] = useState('Yes');
   const [theirs, setTheirs] = useState('No');
   const [customSides, setCustomSides] = useState(false);
+  // A sports spread: two teams and a line; the final score decides it.
+  const [spread, setSpread] = useState(false);
+  const [teamA, setTeamA] = useState('');
+  const [teamB, setTeamB] = useState('');
+  const [spLine, setSpLine] = useState(-3.5); // on team A; negative = A is favored
+  const [spSide, setSpSide] = useState<'a' | 'b'>('a');
   const [odds, setOdds] = useState(false);
   const [stakes, setStakes] = useState(''); // what I owe if I lose (and, when even, what they owe too)
   const [theirStakes, setTheirStakes] = useState(''); // what they owe if they lose (uneven only)
@@ -142,6 +148,18 @@ export default function NewBet() {
   const mineStake = money ? dollars(amt) : asMoney(stakes.trim());
   // With money and different odds, what they owe you is worked out from your stake and the line.
   const theirStake = money ? dollars(!odds ? amt : maker ? String(win) : theirAmt) : asMoney(theirStakes.trim());
+
+  // A spread writes the bet and both sides for you: "Duke -3.5 vs UNC", you take one side.
+  const spreadReady = spread && !!teamA.trim() && !!teamB.trim();
+  useEffect(() => {
+    if (!spread) return;
+    const a = teamA.trim() || 'Team 1', b = teamB.trim() || 'Team 2';
+    const sides = spreadSides({ a, b, line: spLine });
+    setTerms(spreadReady ? `${sides.a} vs ${b}` : '');
+    setMine(spSide === 'a' ? sides.a : sides.b);
+    setTheirs(spSide === 'a' ? sides.b : sides.a);
+  }, [spread, teamA, teamB, spLine, spSide, spreadReady]);
+  const spreadNow = spreadReady ? { a: teamA.trim(), b: teamB.trim(), line: spLine, side: spSide } : null;
 
   const idx = ORDER.indexOf(step);
   const them = toGroup ? 'Whoever takes it' : who?.name.split(' ')[0] ?? 'Them';
@@ -168,7 +186,7 @@ export default function NewBet() {
         const b = await api.createOpenBet({
           groupId: toGroup.id, terms: terms.trim(), makerCall: mine.trim(), takerCall: theirs.trim(),
           stakes: mineStake, takerStakes: odds ? theirStake : null, stakesKind: kindNow,
-          settleBy: when.date, settleLabel: when.rough ?? null, oddsLine: lineNow, maxTakers: spots,
+          settleBy: when.date, settleLabel: when.rough ?? null, oddsLine: lineNow, maxTakers: spots, spread: spreadNow,
         });
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setMade(b);
@@ -182,7 +200,7 @@ export default function NewBet() {
         // A typed number in "Something else" is still money ("25" was saved as "$25" above).
         stakesKind: kindNow, settleBy: when.date, settleLabel: when.rough ?? null,
         visibility: watchGroup ? 'group' : visibility, groupId: watchGroup?.id ?? null,
-        oddsLine: lineNow,
+        oddsLine: lineNow, spread: spreadNow,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setMade(b);
@@ -403,6 +421,14 @@ export default function NewBet() {
         {step === 'what' && (
           <>
             <T v="display">What’s the bet?</T>
+            {spread ? (
+              <SpreadForm
+                teamA={teamA} teamB={teamB} line={spLine} side={spSide} them={them}
+                setTeamA={setTeamA} setTeamB={setTeamB} setLine={setSpLine} setSide={setSpSide}
+                onOff={() => { setSpread(false); setTerms(''); setMine('Yes'); setTheirs('No'); }}
+              />
+            ) : (
+            <>
             <TextInput
               ref={termsRef}
               value={terms}
@@ -459,6 +485,11 @@ export default function NewBet() {
                   <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>Back to yes / no</T>
                 </Press>
               </View>
+            )}
+            <Press onPress={() => { setSpread(true); setCustomSides(false); }} accessibilityLabel="Sports spread">
+              <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>Sports spread (Duke -3.5)</T>
+            </Press>
+            </>
             )}
           </>
         )}
@@ -605,6 +636,62 @@ function TopBar({ idx, onBack, onColor }: { idx: number; onBack: () => void; onC
         ))}
       </View>
       <T v="mono" c={onColor ? 'rgba(255,255,255,0.8)' : t.ink3}>{idx + 1}/{ORDER.length}</T>
+    </View>
+  );
+}
+
+/** Two teams, a line in half points, and your side. The final score settles it. */
+function SpreadForm({ teamA, teamB, line, side, them, setTeamA, setTeamB, setLine, setSide, onOff }: {
+  teamA: string; teamB: string; line: number; side: 'a' | 'b'; them: string;
+  setTeamA: (v: string) => void; setTeamB: (v: string) => void; setLine: (n: number) => void; setSide: (s: 'a' | 'b') => void; onOff: () => void;
+}) {
+  const t = useTheme();
+  const a = teamA.trim() || 'Team 1', b = teamB.trim() || 'Team 2';
+  const sides = spreadSides({ a, b, line });
+  const step = (d: number) => setLine(Math.max(-60, Math.min(60, line + d)));
+  return (
+    <View style={{ gap: 16 }}>
+      <View style={st.callRow}>
+        <View style={{ flex: 1 }}><Field label="team" value={teamA} onChangeText={setTeamA} placeholder="Duke" maxLength={40} /></View>
+        <View style={{ flex: 1 }}><Field label="vs" value={teamB} onChangeText={setTeamB} placeholder="UNC" maxLength={40} /></View>
+      </View>
+      <View style={{ gap: 6 }}>
+        <T v="mono" c={t.ink2}>{a.toLowerCase()}’s spread</T>
+        <View style={st.oddsRow}>
+          <Press onPress={() => step(-0.5)} style={[st.step, { borderColor: t.line }]} accessibilityLabel="Bigger favorite">
+            <Text style={[st.stepText, { color: t.ink }]}>−</Text>
+          </Press>
+          <View style={{ flex: 1, alignItems: 'center' }}>
+            <Text style={[st.oddsNum, { color: t.brand }]}>{spreadLine(line)}</Text>
+          </View>
+          <Press onPress={() => step(0.5)} style={[st.step, { borderColor: t.line }]} accessibilityLabel="Bigger underdog">
+            <Text style={[st.stepText, { color: t.ink }]}>+</Text>
+          </Press>
+        </View>
+        <T v="small" c={t.ink2} center>{line < 0 ? `${a} has to win by more than ${-line}.` : line > 0 ? `${a} can lose by less than ${line} and still cover.` : 'Pick ’em: whoever wins, wins.'}</T>
+      </View>
+      <View style={{ gap: 8 }}>
+        <T v="mono" c={t.ink2}>you take</T>
+        <View style={st.yesNo}>
+          {(['a', 'b'] as const).map((k) => {
+            const on = side === k;
+            return (
+              <Press key={k} flex={1} onPress={() => setSide(k)}
+                style={[st.yn, on ? { backgroundColor: t.brand, borderColor: t.brand } : { borderColor: t.line }]}
+                accessibilityLabel={`I take ${sides[k]}`}>
+                <Text style={[st.ynText, { color: on ? '#FFFFFF' : t.ink, fontSize: 22 }]} numberOfLines={1} adjustsFontSizeToFit>{sides[k]}</Text>
+              </Press>
+            );
+          })}
+        </View>
+        <View style={st.ynFoot}>
+          <T v="mono" c={t.ink2}>{them.toLowerCase()} gets {(side === 'a' ? sides.b : sides.a).toLowerCase()}</T>
+          <Press onPress={onOff} accessibilityLabel="Back to a regular bet">
+            <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>Regular bet</T>
+          </Press>
+        </View>
+        <T v="small" c={t.ink3}>When it’s over, enter the final score and the app works out who covered.</T>
+      </View>
     </View>
   );
 }

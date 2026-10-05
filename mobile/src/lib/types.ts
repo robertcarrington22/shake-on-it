@@ -30,6 +30,7 @@ export type Bet = {
   settle_by: string | null; // YYYY-MM-DD; drives reminders, may be null
   settle_label: string | null; // how people said it: "this fall", "after the Super Bowl"
   odds_line?: string | null; // odds the maker set with Create odds, maker's side ("+250"); null = none set
+  spread?: Spread | null; // a sports spread bet; the result comes from the final score
   status: BetStatus;
   outcome: Outcome | null;
   visibility: Visibility;
@@ -83,6 +84,7 @@ export type NewBet = {
   settleLabel: string | null;
   visibility: Visibility;
   oddsLine?: string | null; // set only when the maker used Create odds
+  spread?: Spread | null; // set only for a spread bet
   groupId?: string | null; // with visibility 'group': only this group can watch it
 };
 
@@ -112,6 +114,7 @@ export type Card = {
   settle_by: string | null;
   settle_label: string | null;
   odds_line?: string | null;
+  spread?: Spread | null;
   group_id?: string | null;
   group_name?: string | null;
   open?: boolean;
@@ -267,3 +270,6 @@ export type BoardWindow = 'recent' | 'all';
 
 /** A number from YOUR address book that belongs to someone on the app. */
 export type Match = Profile & { phone: string; i_follow: boolean };
+
+/** A spread bet: `line` applies to team a (negative = a is favored). The maker backs `side`. `final` is a's score, b's score. */
+export type Spread = { a: string; b: string; line: number; side: 'a' | 'b'; final?: [number, number] };

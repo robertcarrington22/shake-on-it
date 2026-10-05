@@ -27,6 +27,8 @@ export interface Api {
   respond(betId: string, accept: boolean): Promise<Bet>;
   withdraw(betId: string): Promise<Bet>;
   callResult(betId: string, outcome: Outcome): Promise<Bet>;
+  /** Spread bets: call it from the final score; the server works out who covered. */
+  callScore(betId: string, scoreA: number, scoreB: number): Promise<Bet>;
   confirmResult(betId: string, agree: boolean): Promise<Bet>;
   markPaid(betId: string): Promise<Bet>;
   logNudge(betId: string): Promise<void>;
@@ -218,6 +220,10 @@ const liveApi: Api = {
       await rpc<void>('set_odds_line', { p_bet: bet.id, p_line: b.oddsLine });
       made = { ...made, odds_line: b.oddsLine };
     }
+    if (b.spread) {
+      await rpc<void>('set_spread', { p_bet: bet.id, p_a: b.spread.a, p_b: b.spread.b, p_line: b.spread.line, p_side: b.spread.side });
+      made = { ...made, spread: b.spread };
+    }
     // A 1v1 only one group can watch.
     if (b.visibility === 'group' && b.groupId) {
       await rpc<void>('set_bet_group', { p_bet: bet.id, p_group: b.groupId });
@@ -228,6 +234,7 @@ const liveApi: Api = {
   respond: (id, accept) => rpc<Bet>('respond_bet', { p_bet: id, p_accept: accept }),
   withdraw: (id) => rpc<Bet>('withdraw_bet', { p_bet: id }),
   callResult: (id, outcome) => rpc<Bet>('call_result', { p_bet: id, p_outcome: outcome }),
+  callScore: (id, a, b) => rpc<Bet>('call_score', { p_bet: id, p_a: a, p_b: b }),
   confirmResult: (id, agree) => rpc<Bet>('confirm_result', { p_bet: id, p_agree: agree }),
   markPaid: (id) => rpc<Bet>('mark_paid', { p_bet: id }),
   logNudge: (id) => rpc<void>('log_nudge', { p_bet: id }),
@@ -256,11 +263,16 @@ const liveApi: Api = {
   deleteGroup: (id) => rpc<void>('delete_group', { p_group: id }),
   muteGroup: (id, muted) => rpc<void>('set_group_mute', { p_group: id, p_muted: muted }),
   openBets: () => rpc<Card[]>('open_bets'),
-  createOpenBet: (b) => rpc<Bet>('create_open_bet', {
-    p_group: b.groupId, p_terms: b.terms, p_maker_call: b.makerCall, p_taker_call: b.takerCall, p_stakes: b.stakes,
-    p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_taker_stakes: b.takerStakes, p_settle_label: b.settleLabel, p_odds_line: b.oddsLine ?? null,
-    p_max_takers: b.maxTakers ?? 1,
-  }),
+  async createOpenBet(b) {
+    const made = await rpc<Bet>('create_open_bet', {
+      p_group: b.groupId, p_terms: b.terms, p_maker_call: b.makerCall, p_taker_call: b.takerCall, p_stakes: b.stakes,
+      p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_taker_stakes: b.takerStakes, p_settle_label: b.settleLabel, p_odds_line: b.oddsLine ?? null,
+      p_max_takers: b.maxTakers ?? 1,
+    });
+    if (!b.spread) return made;
+    await rpc<void>('set_spread', { p_bet: made.id, p_a: b.spread.a, p_b: b.spread.b, p_line: b.spread.line, p_side: b.spread.side });
+    return { ...made, spread: b.spread };
+  },
   takeOpenBet: (id) => rpc<Bet>('take_open_bet', { p_bet: id }),
   createPool: (p) => rpc<string>('create_pool', {
     p_group: p.groupId, p_kind: p.kind, p_question: p.question, p_options: p.options, p_line: p.line,
