@@ -27,7 +27,8 @@ export default function Me() {
   const [crowns, setCrowns] = useState<{ group_name: string; season_no: number }[]>([]);
   // Checked fresh each visit: the saved profile in memory doesn't carry the admin flag after an edit.
   const [isAdmin, setIsAdmin] = useState(false);
-  useFocusEffect(useCallback(() => { api.myProfile().then((p) => setIsAdmin(!!p?.is_admin)).catch(() => {}); }, []));
+  const [onGlobal, setOnGlobal] = useState(true);
+  useFocusEffect(useCallback(() => { api.myProfile().then((p) => { setIsAdmin(!!p?.is_admin); setOnGlobal(p?.on_global_board !== false); }).catch(() => {}); }, []));
   useEffect(() => { if (session && FEATURES.seasons) api.crowns(session.userId).then(setCrowns).catch(() => {}); }, [session]);
 
   useFocusEffect(
@@ -149,6 +150,8 @@ export default function Me() {
         {isAdmin ? (
           <Setting title="Reports" detail="Moderation inbox (admins only)" action="Review" onAction={() => router.push('/moderation')} />
         ) : null}
+        <Setting title="Global board" detail={onGlobal ? 'You show on the Everyone leaderboard once you’ve settled 3 bets' : 'Hidden from the Everyone leaderboard'}
+          action={onGlobal ? 'Hide me' : 'Show me'} onAction={async () => { const next = !onGlobal; setOnGlobal(next); await api.setGlobalBoard(next).catch(() => setOnGlobal(!next)); }} />
         <Setting title="Blocked people" detail="They can’t bet you, follow you, or see your trash talk" action="Manage" onAction={() => router.push('/blocked')} />
         <Setting title="Privacy policy" detail="What we keep and why" action="Read" onAction={() => Linking.openURL(legalLink('privacy'))} />
         <Setting title="Terms" detail="The rules of the app" action="Read" onAction={() => Linking.openURL(legalLink('terms'))} />

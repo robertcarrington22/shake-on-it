@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { api } from '@/lib/api';
 import { font, radius, useTheme } from '@/lib/theme';
-import type { BoardWindow, LeaderRow } from '@/lib/types';
+import type { BoardScope, BoardWindow, LeaderRow } from '@/lib/types';
 import { Avatar, Btn, Press, T } from './ui';
 
 type Board = 'record' | 'pays';
@@ -37,26 +37,30 @@ const BOARDS: Record<Board, {
   },
 };
 
-/** The friends board (you + who you follow), or one group's board when `groupId` is set. */
+/** The friends board (you + who you follow) or everyone's, or one group's board when `groupId` is set. */
 export function Leaderboard({ groupId }: { groupId?: string } = {}) {
   const t = useTheme();
   const [board, setBoard] = useState<Board>('record');
   const [win, setWin] = useState<BoardWindow>('recent');
+  const [scope, setScope] = useState<BoardScope>('friends');
+  const global = !groupId && scope === 'global';
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
   const [err, setErr] = useState('');
 
   // A new window clears the old error right away, before its fetch lands.
-  const [errWin, setErrWin] = useState(win);
-  if (errWin !== win) {
-    setErrWin(win);
+  const key = `${win}:${scope}`;
+  const [errKey, setErrKey] = useState(key);
+  if (errKey !== key) {
+    setErrKey(key);
     setErr('');
+    setRows(null);
   }
   useEffect(() => {
-    api.leaderboard(win, groupId).then(setRows, (e) => {
+    api.leaderboard(win, groupId, groupId ? 'friends' : scope).then(setRows, (e) => {
       setErr((e as Error).message);
       setRows([]);
     });
-  }, [win, groupId]);
+  }, [win, groupId, scope]);
 
   const cfg = BOARDS[board];
   const ranked = useMemo(() => (rows ?? []).filter(cfg.eligible).sort(cfg.sort), [rows, cfg]);
@@ -64,9 +68,21 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
   const hot = useMemo(() => (rows ?? []).filter((r) => r.streak >= 2).sort((a, b) => b.streak - a.streak)[0], [rows]);
   const friends = (rows?.length ?? 1) - 1;
 
-  if (rows && friends === 0 && !groupId) {
+  const scopeSwitch = groupId ? null : (
+    <View style={[st.scope, { backgroundColor: t.sunk }]}>
+      {(['friends', 'global'] as BoardScope[]).map((k) => (
+        <Press key={k} flex={1} onPress={() => setScope(k)} haptic={scope !== k} style={[st.scopeOpt, scope === k && { backgroundColor: t.ink }]}
+          accessibilityLabel={k === 'friends' ? 'Friends board' : 'Everyone board'}>
+          <T v="bodyStrong" c={scope === k ? t.bg : t.ink2} center>{k === 'friends' ? 'Friends' : 'Everyone'}</T>
+        </Press>
+      ))}
+    </View>
+  );
+
+  if (rows && friends === 0 && !groupId && !global) {
     return (
       <View style={{ gap: 14, paddingTop: 20 }}>
+        {scopeSwitch}
         <T v="display">Your board is empty.</T>
         <T v="body" c={t.ink2}>The board ranks you against the friends you follow. Follow a few and it fills in.</T>
         <Btn label="Find friends" kind="ink" onPress={() => router.push('/friends')} style={{ alignSelf: 'flex-start' }} />
@@ -76,11 +92,12 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
 
   return (
     <View style={{ gap: 22 }}>
+      {scopeSwitch}
       <View style={{ gap: 8 }}>
         {/* Only a headline when you're on the board; no "win a bet to get on it" nag. */}
         {myRank ? (
           <Text style={[st.headline, { color: t.ink }]}>
-            You’re <Text style={{ color: t.brand }}>#{myRank}</Text> of {ranked.length}.
+            You’re <Text style={{ color: t.brand }}>#{myRank}</Text> of {ranked.length}{global ? ' on Shake On It' : ''}.
           </Text>
         ) : null}
         {hot ? (
@@ -113,7 +130,7 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
       {!rows ? (
         <T v="mono" c={t.ink3}>loading…</T>
       ) : ranked.length === 0 ? (
-        <T v="body" c={t.ink2}>Nobody’s on this board yet. Settle a bet and you could be first.</T>
+        <T v="body" c={t.ink2}>{global ? 'Nobody’s on the global board yet. Settle 3 bets and you could be first.' : 'Nobody’s on this board yet. Settle a bet and you could be first.'}</T>
       ) : (
         <View>
           {ranked.map((r, i) => (
@@ -136,11 +153,16 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
           ))}
         </View>
       )}
+      {global ? (
+        <T v="small" c={t.ink3}>Everyone with 3+ settled bets. Only wins count, 5 max against any one person. Hide yourself in Settings.</T>
+      ) : null}
     </View>
   );
 }
 
 const st = StyleSheet.create({
+  scope: { flexDirection: 'row', borderRadius: 999, padding: 4 },
+  scopeOpt: { borderRadius: 999, paddingVertical: 10 },
   headline: { fontFamily: font.black, fontSize: 34, lineHeight: 36, letterSpacing: -1.5 },
   switch: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 },
   boardTab: { fontFamily: font.heavy, fontSize: 18, letterSpacing: -0.5, paddingBottom: 4, borderBottomWidth: 2.5 },

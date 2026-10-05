@@ -39,7 +39,14 @@ const STAKES: { label: string; kind: StakesKind }[] = [
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 /** A timing choice. `date` drives reminders (null = none); `rough` is the words people see instead of a date. */
-type When = { label: string; date: string | null; rough?: string };
+type When = { label: string; date: string | null; rough?: string; at?: string | null };
+
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Sat, Oct 10" */
+const dayName = (d: Date) => `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+/** Minutes after midnight to "10:30pm". */
+const clock = (m: number) => { const h = Math.floor(m / 60) % 24, mm = m % 60; return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`; };
 
 const WHENEVER: When = { label: 'Whenever', date: null, rough: 'whenever it happens' };
 
@@ -184,6 +191,7 @@ export default function NewBet() {
     try {
       if (toGroup) {
         const b = await api.createOpenBet({
+          settleAt: when.at ?? null,
           groupId: toGroup.id, terms: terms.trim(), makerCall: mine.trim(), takerCall: theirs.trim(),
           stakes: mineStake, takerStakes: odds ? theirStake : null, stakesKind: kindNow,
           settleBy: when.date, settleLabel: when.rough ?? null, oddsLine: lineNow, maxTakers: spots, spread: spreadNow,
@@ -200,7 +208,7 @@ export default function NewBet() {
         // A typed number in "Something else" is still money ("25" was saved as "$25" above).
         stakesKind: kindNow, settleBy: when.date, settleLabel: when.rough ?? null,
         visibility: watchGroup ? 'group' : visibility, groupId: watchGroup?.id ?? null,
-        oddsLine: lineNow, spread: spreadNow,
+        oddsLine: lineNow, spread: spreadNow, settleAt: when.at ?? null,
       });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       setMade(b);
@@ -329,6 +337,7 @@ export default function NewBet() {
                   placeholder="after the Super Bowl"
                   maxLength={60}
                 />
+                <DatePick when={when} onPick={(w) => { setWhen(w); setDescribed(''); }} />
               </>
             ) : null}
           </View>
@@ -640,6 +649,79 @@ function TopBar({ idx, onBack, onColor }: { idx: number; onBack: () => void; onC
   );
 }
 
+/**
+ * "Or choose the date": the next 60 days, plus an optional time in 15-minute steps.
+ * With a time, both people get pinged the moment it passes ("It's over. Who won?").
+ */
+function DatePick({ when, onPick }: { when: When; onPick: (w: When) => void }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(when.label === 'pick');
+  const [day, setDay] = useState<Date | null>(null);
+  const [mins, setMins] = useState<number | null>(null); // minutes after midnight; null = no time
+  const days = useMemo(() => {
+    const base = new Date(); base.setHours(0, 0, 0, 0);
+    return Array.from({ length: 60 }, (_, i) => { const d = new Date(base); d.setDate(base.getDate() + i); return d; });
+  }, []);
+  const pick = (d: Date | null, m: number | null) => {
+    setDay(d); setMins(m);
+    if (!d) return;
+    const at = m === null ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(m / 60), m % 60);
+    onPick({ label: 'pick', date: ymd(d), rough: m === null ? dayName(d) : `${dayName(d)} at ${clock(m)}`, at: at ? at.toISOString() : null });
+  };
+  const step = (dm: number) => pick(day, Math.max(0, Math.min(24 * 60 - 15, (mins ?? 20 * 60) + dm)));
+  if (!open) {
+    return (
+      <Press onPress={() => setOpen(true)} accessibilityLabel="Choose the date" style={{ alignSelf: 'flex-start' }}>
+        <T v="bodyStrong" c="#FFFFFF" style={{ textDecorationLine: 'underline' }}>or choose the date</T>
+      </Press>
+    );
+  }
+  return (
+    <View style={{ gap: 10 }}>
+      <T v="mono" c="rgba(255,255,255,0.75)">choose the date</T>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {days.map((d, i) => {
+          const on = !!day && d.getTime() === day.getTime() && when.label === 'pick';
+          return (
+            <Press key={i} onPress={() => pick(d, mins)} style={[st.dayChip, on && { backgroundColor: '#FFFFFF' }]} accessibilityLabel={dayName(d)}>
+              <T v="mono" c={on ? t.brand : 'rgba(255,255,255,0.75)'} center>{i === 0 ? 'today' : i === 1 ? 'tmrw' : DAYS[d.getDay()].toLowerCase()}</T>
+              <T v="h2" c={on ? t.brand : '#FFFFFF'} center>{d.getDate()}</T>
+              <T v="mono" c={on ? t.brand : 'rgba(255,255,255,0.75)'} center>{MONTHS[d.getMonth()].toLowerCase()}</T>
+            </Press>
+          );
+        })}
+      </ScrollView>
+      {day ? (
+        mins === null ? (
+          <Press onPress={() => pick(day, 20 * 60)} accessibilityLabel="Add a time" style={{ alignSelf: 'flex-start' }}>
+            <T v="bodyStrong" c="#FFFFFF" style={{ textDecorationLine: 'underline' }}>+ add a time (we’ll ping you both)</T>
+          </Press>
+        ) : (
+          <View style={{ gap: 6 }}>
+            <View style={st.oddsRow}>
+              <Press onPress={() => step(-15)} style={[st.step, { borderColor: 'rgba(255,255,255,0.4)' }]} accessibilityLabel="Earlier">
+                <Text style={[st.stepText, { color: '#FFFFFF' }]}>−</Text>
+              </Press>
+              <View style={{ flex: 1, alignItems: 'center' }}>
+                <Text style={[st.oddsNum, { color: '#FFFFFF', fontSize: 40, lineHeight: 46 }]}>{clock(mins)}</Text>
+              </View>
+              <Press onPress={() => step(15)} style={[st.step, { borderColor: 'rgba(255,255,255,0.4)' }]} accessibilityLabel="Later">
+                <Text style={[st.stepText, { color: '#FFFFFF' }]}>+</Text>
+              </Press>
+            </View>
+            <View style={st.timingHead}>
+              <T v="small" c="rgba(255,255,255,0.8)">You both get a ping at {clock(mins)} to call it.</T>
+              <Press onPress={() => pick(day, null)} accessibilityLabel="No time">
+                <T v="bodyStrong" c="#FFFFFF" style={{ textDecorationLine: 'underline' }}>No time</T>
+              </Press>
+            </View>
+          </View>
+        )
+      ) : null}
+    </View>
+  );
+}
+
 /** Two teams, a line in half points, and your side. The final score settles it. */
 function SpreadForm({ teamA, teamB, line, side, them, setTeamA, setTeamB, setLine, setSide, onOff }: {
   teamA: string; teamB: string; line: number; side: 'a' | 'b'; them: string;
@@ -830,6 +912,7 @@ const st = StyleSheet.create({
   ynText: { fontFamily: font.black, fontSize: 30, letterSpacing: -1.2 },
   ynFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   timingHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  dayChip: { width: 58, borderRadius: radius.md, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.16)', gap: 2 },
   whenChip: { borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: 'rgba(255,255,255,0.16)' },
   toggle: { flexDirection: 'row', borderRadius: radius.md, padding: 4, backgroundColor: 'rgba(255,255,255,0.16)' },
   toggleOpt: { borderRadius: radius.sm + 2, paddingVertical: 12 },

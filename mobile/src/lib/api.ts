@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { demoApi } from './demo';
-import type { Balance, Crown, GroupInviteIn, GroupMessage, ModReport, Season, SeasonLength, Bet, BetDetail, BetEvent, BoardWindow, Card, GroupDetail, GroupInvite, Grip, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDetail, Profile, UserProfile, Visibility } from './types';
+import type { Balance, Crown, GroupInviteIn, GroupMessage, ModReport, Season, SeasonLength, Bet, BetDetail, BetEvent, BoardScope, BoardWindow, Card, GroupDetail, GroupInvite, Grip, GroupSummary, LeaderRow, Match, NewBet, NewOpenBet, NewPool, Outcome, PersonLite, Pool, PoolDetail, Profile, UserProfile, Visibility } from './types';
 
 export type Session = { userId: string; phone: string } | null;
 
@@ -42,7 +42,9 @@ export interface Api {
   searchPeople(q: string): Promise<PersonLite[]>;
   myFollows(): Promise<string[]>;
   myReferrals(): Promise<number>;
-  leaderboard(window: BoardWindow, groupId?: string): Promise<LeaderRow[]>;
+  leaderboard(window: BoardWindow, groupId?: string, scope?: BoardScope): Promise<LeaderRow[]>;
+  /** Show or hide yourself on the global board. */
+  setGlobalBoard(on: boolean): Promise<void>;
   setFollow(userId: string, on: boolean): Promise<void>;
   followMany(userIds: string[]): Promise<number>;
   setWatch(betId: string, on: boolean): Promise<void>;
@@ -220,6 +222,10 @@ const liveApi: Api = {
       await rpc<void>('set_odds_line', { p_bet: bet.id, p_line: b.oddsLine });
       made = { ...made, odds_line: b.oddsLine };
     }
+    if (b.settleAt) {
+      await rpc<void>('set_settle_at', { p_bet: bet.id, p_at: b.settleAt });
+      made = { ...made, settle_at: b.settleAt };
+    }
     if (b.spread) {
       await rpc<void>('set_spread', { p_bet: bet.id, p_a: b.spread.a, p_b: b.spread.b, p_line: b.spread.line, p_side: b.spread.side });
       made = { ...made, spread: b.spread };
@@ -247,7 +253,8 @@ const liveApi: Api = {
   searchPeople: (q) => rpc<PersonLite[]>('search_people', { p_q: q }),
   myFollows: () => rpc<string[]>('my_follows'),
   myReferrals: () => rpc<number>('my_referrals'),
-  leaderboard: (window, groupId) => rpc<LeaderRow[]>('leaderboard', { p_window: window, p_group: groupId ?? null }),
+  leaderboard: (window, groupId, scope) => rpc<LeaderRow[]>('leaderboard', { p_window: window, p_group: groupId ?? null, p_scope: scope ?? 'friends' }),
+  setGlobalBoard: (on) => rpc<void>('set_global_board', { p_on: on }),
   setFollow: (id, on) => rpc<void>('set_follow', { p_user: id, p_on: on }),
   followMany: (ids) => rpc<number>('follow_many', { p_users: ids }),
   setWatch: (id, on) => rpc<void>('set_watch', { p_bet: id, p_on: on }),
@@ -269,9 +276,9 @@ const liveApi: Api = {
       p_stakes_kind: b.stakesKind, p_settle_by: b.settleBy, p_taker_stakes: b.takerStakes, p_settle_label: b.settleLabel, p_odds_line: b.oddsLine ?? null,
       p_max_takers: b.maxTakers ?? 1,
     });
-    if (!b.spread) return made;
-    await rpc<void>('set_spread', { p_bet: made.id, p_a: b.spread.a, p_b: b.spread.b, p_line: b.spread.line, p_side: b.spread.side });
-    return { ...made, spread: b.spread };
+    if (b.settleAt) await rpc<void>('set_settle_at', { p_bet: made.id, p_at: b.settleAt });
+    if (b.spread) await rpc<void>('set_spread', { p_bet: made.id, p_a: b.spread.a, p_b: b.spread.b, p_line: b.spread.line, p_side: b.spread.side });
+    return { ...made, spread: b.spread ?? null, settle_at: b.settleAt ?? null };
   },
   takeOpenBet: (id) => rpc<Bet>('take_open_bet', { p_bet: id }),
   createPool: (p) => rpc<string>('create_pool', {

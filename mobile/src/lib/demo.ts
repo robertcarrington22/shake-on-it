@@ -363,6 +363,8 @@ function gripOf(id: string): Grip {
   return { tier, paid: paid.length, debts: debts.length, owes: debts.filter((b) => b.status !== 'paid').length, days: mid === null ? null : Math.round(mid * 10) / 10 };
 }
 
+let onGlobal = true; // the demo user shows on the global board until they hide
+
 export const demoApi: Api = {
   demo: true,
   async getSession() {
@@ -409,7 +411,7 @@ export const demoApi: Api = {
     authListeners.forEach((l) => l(null));
   },
   async myProfile() {
-    return me ? { ...me, is_admin: true, grip: gripOf('me') } : me;
+    return me ? { ...me, is_admin: true, grip: gripOf('me'), on_global_board: onGlobal } : me;
   },
   async saveProfile(name, avatarUrl) {
     me = { ...ME, venmo: me?.venmo ?? null, name: name.trim(), avatar_url: avatarUrl };
@@ -447,7 +449,7 @@ export const demoApi: Api = {
     const b = base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: friend?.phone ?? n.takerPhone, taker_id: friend?.id ?? null,
       taker_name: n.takerName, terms: n.terms, maker_call: n.makerCall, taker_call: n.takerCall, stakes: n.stakes,
       taker_stakes: n.takerStakes && n.takerStakes !== n.stakes ? n.takerStakes : null,
-      stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel, odds_line: n.oddsLine ?? null, spread: n.spread ?? null, visibility: n.visibility, group_id: n.visibility === 'group' ? n.groupId ?? null : null,
+      stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel, odds_line: n.oddsLine ?? null, spread: n.spread ?? null, settle_at: n.settleAt ?? null, visibility: n.visibility, group_id: n.visibility === 'group' ? n.groupId ?? null : null,
       taker_phone_entered: !n.takerId || !!n.takerPhone });
     bets.push(b);
     log(b.id, 'me', 'offered');
@@ -575,10 +577,16 @@ export const demoApi: Api = {
     return 2;
   },
   // Mirrors the server's leaderboard(): you + people you follow, aggregates only, 5-wins-per-opponent cap (biggest first).
-  async leaderboard(window, groupId): Promise<LeaderRow[]> {
+  async setGlobalBoard(on) {
+    onGlobal = on;
+  },
+  async leaderboard(window, groupId, scope): Promise<LeaderRow[]> {
     const since = window === 'all' ? 0 : Date.now() - 30 * 864e5;
     const g = groupOf(groupId);
-    const pool = g ? [...g.members] : ['me', ...[...follows].filter((f) => f.startsWith('me>')).map((f) => f.slice(3))];
+    const settledCount = (id: string) => bets.filter((b) => ['owed', 'paying', 'paid'].includes(b.status) && (b.outcome === 'maker' || b.outcome === 'taker') && b.taker_id && (b.maker_id === id || b.taker_id === id)).length;
+    const pool = g ? [...g.members]
+      : scope === 'global' ? ['me', ...EVERYONE.map((p) => p.id)].filter((id) => (id !== 'me' || onGlobal) && !blocked.has(id) && settledCount(id) >= 3)
+      : ['me', ...[...follows].filter((f) => f.startsWith('me>')).map((f) => f.slice(3))];
     const decided = bets
       .filter((b) => ['owed', 'paying', 'paid'].includes(b.status) && (b.outcome === 'maker' || b.outcome === 'taker') && b.taker_id)
       .filter((b) => !g || (g.members.has(b.maker_id) && g.members.has(b.taker_id!)))
@@ -741,7 +749,7 @@ export const demoApi: Api = {
       maker_id: 'me', maker_phone: ME.phone, taker_phone: '', taker_name: 'Open bet', taker_phone_entered: false,
       terms: n.terms.trim(), maker_call: n.makerCall.trim(), taker_call: n.takerCall.trim(), stakes: n.stakes.trim(),
       taker_stakes: n.takerStakes?.trim() || null, stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel,
-      odds_line: n.oddsLine ?? null, spread: n.spread ?? null, visibility: 'group', group_id: g.id, open: true, open_until: new Date(Date.now() + 864e5).toISOString(),
+      odds_line: n.oddsLine ?? null, spread: n.spread ?? null, settle_at: n.settleAt ?? null, visibility: 'group', group_id: g.id, open: true, open_until: new Date(Date.now() + 864e5).toISOString(),
       max_takers: n.maxTakers ?? 1,
     });
     bets.push(b);

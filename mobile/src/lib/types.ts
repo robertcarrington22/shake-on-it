@@ -31,6 +31,7 @@ export type Bet = {
   settle_label: string | null; // how people said it: "this fall", "after the Super Bowl"
   odds_line?: string | null; // odds the maker set with Create odds, maker's side ("+250"); null = none set
   spread?: Spread | null; // a sports spread bet; the result comes from the final score
+  settle_at?: string | null; // exact time picked with "choose the date"
   status: BetStatus;
   outcome: Outcome | null;
   visibility: Visibility;
@@ -55,7 +56,7 @@ export type Bet = {
 };
 
 /** `phone` is only ever present on your own profile. */
-export type Profile = { id: string; phone?: string; name: string; avatar_url?: string | null; venmo?: string | null; is_admin?: boolean; grip?: Grip };
+export type Profile = { id: string; phone?: string; name: string; avatar_url?: string | null; venmo?: string | null; is_admin?: boolean; grip?: Grip; on_global_board?: boolean };
 
 /** Whether someone pays what they lose. Counts only, never amounts. */
 export type GripTier = 'firm' | 'solid' | 'loose' | 'dead' | 'new';
@@ -85,6 +86,7 @@ export type NewBet = {
   visibility: Visibility;
   oddsLine?: string | null; // set only when the maker used Create odds
   spread?: Spread | null; // set only for a spread bet
+  settleAt?: string | null; // an exact time we'll know (ISO); both get pinged when it passes
   groupId?: string | null; // with visibility 'group': only this group can watch it
 };
 
@@ -267,6 +269,7 @@ export type LeaderRow = {
   streak: number;
 };
 export type BoardWindow = 'recent' | 'all';
+export type BoardScope = 'friends' | 'global';
 
 /** A number from YOUR address book that belongs to someone on the app. */
 export type Match = Profile & { phone: string; i_follow: boolean };

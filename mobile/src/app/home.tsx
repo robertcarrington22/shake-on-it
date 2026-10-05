@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { router, useFocusEffect } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -58,6 +59,22 @@ export default function Home() {
     setTab(k);
     pager.current?.scrollTo({ x: TABS.indexOf(k) * width, animated: true });
   };
+  // On iPhone a paging ScrollView wrapped around vertical ScrollViews doesn't reliably take sideways swipes,
+  // so phones swipe with a pan gesture that moves the pager one tab; vertical drags still scroll the page.
+  const tabNow = useRef(tab);
+  tabNow.current = tab;
+  const goRef = useRef(go);
+  goRef.current = go;
+  const swipe = useMemo(() => Gesture.Pan()
+    .enabled(Platform.OS !== 'web')
+    .runOnJS(true)
+    .activeOffsetX([-18, 18])
+    .failOffsetY([-14, 14])
+    .onEnd((e) => {
+      const i = TABS.indexOf(tabNow.current);
+      if ((e.translationX < -50 || e.velocityX < -500) && i < TABS.length - 1) goRef.current(TABS[i + 1]);
+      else if ((e.translationX > 50 || e.velocityX > 500) && i > 0) goRef.current(TABS[i - 1]);
+    }), []);
 
   const loadFeed = useCallback(async () => {
     setFeed(await api.feed().catch(() => []));
@@ -128,10 +145,13 @@ export default function Home() {
         </View>
       </View>
 
+      <GestureDetector gesture={swipe}>
+      <View style={{ flex: 1 }} collapsable={false}>
       <ScrollView
         ref={pager}
         horizontal
         pagingEnabled
+        scrollEnabled={Platform.OS === 'web'}
         showsHorizontalScrollIndicator={false}
         // Keep the pager in step when the screen size changes (rotation, split view).
         onLayout={() => pager.current?.scrollTo({ x: TABS.indexOf(tab) * width, animated: false })}
@@ -208,6 +228,8 @@ export default function Home() {
           </ScrollView>
         ))}
       </ScrollView>
+      </View>
+      </GestureDetector>
 
       <View style={[st.fabWrap, { bottom: ins.bottom + 14 }]} pointerEvents="box-none">
         <Press onPress={() => router.push('/new')} style={[st.fab, { backgroundColor: t.brand }]} accessibilityLabel="Make a bet">
