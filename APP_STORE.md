@@ -116,3 +116,19 @@ Caption ideas: "Bet your friends on anything" · "Set the odds" · "Shake on it"
 - [ ] App icon final (from the logo session)
 - [ ] Screenshots uploaded
 - [ ] Support email confirmed (currently robertcarrington22@gmail.com on the public support/privacy/terms pages)
+
+## 8. Version numbers
+
+The number people see in the App Store is `version` in `mobile/app.json`. The build number (1, 2, 3…) counts up on its own on every EAS build (`appVersionSource: remote` + `autoIncrement`).
+
+| Change | Version | How it ships |
+|---|---|---|
+| Launch | **1.0.0** (build 3, submitted Oct 5, 2026) | App Review |
+| Bug fixes that need a new build | 1.0.1, 1.0.2… | new build + App Review |
+| New features that need a new build | 1.1.0, 1.2.0… | new build + App Review |
+| Big redesign / paid tier | 2.0.0 | new build + App Review |
+| JS-only changes (most of our work) | **no change** | EAS Update to both channels, no review |
+
+**Only bump `version` in the same commit as the next native build.** `runtimeVersion` follows `version` (`policy: appVersion`), so bumping it early makes every OTA update target a runtime no installed phone has, and updates silently stop reaching people on the current version. Bump → build → submit, then OTA updates for the new version go out on its runtime.
+
+Update messages name what changed, e.g. `--message "1.0.0: Grip pay-up rating"`.
