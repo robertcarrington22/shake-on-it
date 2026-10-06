@@ -62,7 +62,9 @@ Shake On It never holds, moves, or takes a cut of anyone's money. It's the recor
 | User-generated content | Yes | Comments, bet text, names, photos. We have report, block, a slur filter, and 24h moderation |
 | Messaging and chat | Yes | Comments on bets |
 
-If App Store Connect asks to confirm 18+ because of the betting theme, choose 18+. The Terms already require it.
+The answers calculate to 13+, so use **Override to Higher Age Rating → 18+** (the Terms require 18+).
+
+**Never answer Simulated Gambling with anything but None.** On Oct 6, 2026 the first submission was auto-blocked because it said "Frequent": Apple won't review simulated-gambling apps from individual developer accounts (organization only). Nothing in the app is simulated; it records real bets settled outside the app.
 
 ## 4. App Privacy ("nutrition label")
 
