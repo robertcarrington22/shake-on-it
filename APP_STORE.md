@@ -1,5 +1,14 @@
 # Shake On It: App Store submission kit
 
+> **Nov 12, 2026: 1.0 was rejected under 5.3.4 (real-money gambling).** Apple saw dollar stakes, odds ("risk $10 to win $25"), spreads, and the Venmo button.
+> 1.0.1 (build 4) removes all of that behind `FEATURES.money = false` in `mobile/src/lib/features.ts`.
+>
+> - Name: "Shake On It: Friend Challenges". Subtitle: "Challenge friends to anything".
+> - The copy, keywords, and review notes in App Store Connect are the source of truth now: no $, Venmo, odds, or wager. The sections below are the old 1.0 text.
+> - Screenshots are in `store/screenshots/`, 1242x2688, uploaded to the 6.5" slot.
+> - Never turn money back on over the air. It needs gambling licences, an Organization developer account, geofencing, and a new review.
+
+
 Everything to paste into App Store Connect, plus the answers to Apple's questionnaires.
 
 ---
