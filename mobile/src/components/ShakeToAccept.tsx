@@ -146,11 +146,11 @@ export function ShakeToAccept({ theirName, onAccept, disabled, field }: { theirN
 
 const st = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 16 },
-  title: { fontFamily: font.black, fontSize: 28, letterSpacing: -1.2, color: '#FFFFFF' },
+  title: { fontFamily: font.black, fontSize: 28, letterSpacing: -0.42, color: '#FFFFFF' },
   meter: { flexDirection: 'row', gap: 6 },
   seg: { flex: 1, height: 6, borderRadius: 3 },
   hold: { height: 62, borderRadius: radius.lg, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.18)' },
   fill: { position: 'absolute', left: 0, top: 0, bottom: 0, overflow: 'hidden', backgroundColor: '#FFFFFF' },
   fillInner: { height: '100%', alignItems: 'center', justifyContent: 'center' },
-  label: { fontFamily: font.heavy, fontSize: 18, letterSpacing: -0.4 },
+  label: { fontFamily: font.heavy, fontSize: 18, letterSpacing: -0.14 },
 });

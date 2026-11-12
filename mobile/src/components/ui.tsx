@@ -22,17 +22,17 @@ import { Check } from './icons';
 /* ---------- Type ---------- */
 type Variant = 'hero' | 'display' | 'h1' | 'h2' | 'bet' | 'betSm' | 'body' | 'bodyStrong' | 'small' | 'mono' | 'num';
 export const V: Record<Variant, TextStyle> = {
-  hero: { fontFamily: font.black, fontSize: 48, lineHeight: 47, letterSpacing: -2.2 },
-  display: { fontFamily: font.black, fontSize: 34, lineHeight: 35, letterSpacing: -1.4 },
-  h1: { fontFamily: font.heavy, fontSize: 26, lineHeight: 29, letterSpacing: -0.9 },
-  h2: { fontFamily: font.heavy, fontSize: 19, lineHeight: 23, letterSpacing: -0.5 },
-  bet: { fontFamily: font.heavy, fontSize: 32, lineHeight: 34, letterSpacing: -1.2 },
-  betSm: { fontFamily: font.bold, fontSize: 21, lineHeight: 24, letterSpacing: -0.6 },
-  body: { fontFamily: font.med, fontSize: 16, lineHeight: 22, letterSpacing: -0.1 },
-  bodyStrong: { fontFamily: font.bold, fontSize: 16, lineHeight: 22, letterSpacing: -0.2 },
+  hero: { fontFamily: font.black, fontSize: 38, lineHeight: 43, letterSpacing: -0.77 },
+  display: { fontFamily: font.black, fontSize: 30, lineHeight: 35, letterSpacing: -0.49 },
+  h1: { fontFamily: font.heavy, fontSize: 26, lineHeight: 29, letterSpacing: -0.32 },
+  h2: { fontFamily: font.heavy, fontSize: 19, lineHeight: 23, letterSpacing: -0.17 },
+  bet: { fontFamily: font.heavy, fontSize: 32, lineHeight: 34, letterSpacing: -0.42 },
+  betSm: { fontFamily: font.bold, fontSize: 21, lineHeight: 24, letterSpacing: -0.21 },
+  body: { fontFamily: font.med, fontSize: 16, lineHeight: 22, letterSpacing: 0 },
+  bodyStrong: { fontFamily: font.bold, fontSize: 16, lineHeight: 22, letterSpacing: -0.07 },
   small: { fontFamily: font.med, fontSize: 14, lineHeight: 19 },
-  mono: { fontFamily: font.mono, fontSize: 12.5, lineHeight: 17, letterSpacing: -0.1 },
-  num: { fontFamily: font.black, fontSize: 64, lineHeight: 62, letterSpacing: -3, fontVariant: ['tabular-nums'] },
+  mono: { fontFamily: font.mono, fontSize: 12.5, lineHeight: 17, letterSpacing: 0 },
+  num: { fontFamily: font.black, fontSize: 64, lineHeight: 62, letterSpacing: -1.05, fontVariant: ['tabular-nums'] },
 };
 
 export function T({ v = 'body', c, style, children, lines, center }: {
@@ -100,7 +100,7 @@ export function Btn({ label, onPress, kind = 'ink', loading, disabled, big, styl
       ) : (
         <View style={st.row}>
           {icon}
-          <Text style={{ fontFamily: font.heavy, fontSize: big ? 18 : 16, color: fg, letterSpacing: -0.3 }}>{label}</Text>
+          <Text style={{ fontFamily: font.heavy, fontSize: big ? 18 : 16, color: fg, letterSpacing: -0.1 }}>{label}</Text>
         </View>
       )}
     </Press>
@@ -120,7 +120,7 @@ export function Avatar({ name, seed, size = 44, image, ring, onColor }: {
   ) : (
     <View style={[box, { backgroundColor: onColor ? 'transparent' : t.surface }]}>
       <View style={[box, st.center, { backgroundColor: onColor ? 'rgba(255,255,255,0.18)' : t.ink }]}>
-        <Text style={{ color: onColor ? '#FFFFFF' : t.bg, fontFamily: font.black, fontSize: size * 0.46, letterSpacing: -1, marginTop: -1 }}>{letter}</Text>
+        <Text style={{ color: onColor ? '#FFFFFF' : t.bg, fontFamily: font.black, fontSize: size * 0.46, letterSpacing: -0.35, marginTop: -1 }}>{letter}</Text>
       </View>
     </View>
   );
@@ -134,7 +134,7 @@ export function Option({ label, sub, on, onPress, first }: { label: string; sub?
   return (
     <Press onPress={onPress} scaleTo={0.99} style={[st.option, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]} accessibilityLabel={label}>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={{ fontFamily: font.heavy, fontSize: 22, letterSpacing: -0.7, color: on ? t.brand : t.ink }}>{label}</Text>
+        <Text style={{ fontFamily: font.heavy, fontSize: 22, letterSpacing: -0.24, color: on ? t.brand : t.ink }}>{label}</Text>
         {sub ? <T v="mono" c={t.ink3}>{sub}</T> : null}
       </View>
       <View style={[st.tick, on ? { backgroundColor: t.brand, borderColor: t.brand } : { borderColor: t.line }]}>

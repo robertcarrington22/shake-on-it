@@ -74,7 +74,7 @@ export default function Me() {
         <Avatar name={profile?.name ?? '?'} seed={session?.phone ?? 'me'} image={profile?.avatar_url} size={96} />
         <View style={{ gap: 4 }}>
           <T v="hero">{profile?.name}</T>
-          <T v="mono" c={t.ink3}>{session ? pretty(session.phone) : ''}{profile?.venmo ? `  ·  venmo @${profile.venmo}` : ''}</T>
+          <T v="mono" c={t.ink3}>{session ? pretty(session.phone) : ''}{FEATURES.money && profile?.venmo ? `  ·  venmo @${profile.venmo}` : ''}</T>
           {crowns.length ? (
             <T v="mono" c={t.brand}>👑 {crowns.slice(0, 3).map((c) => `${c.group_name} champ (season ${c.season_no})`).join(' · ')}</T>
           ) : null}
@@ -134,12 +134,12 @@ export default function Me() {
           action={access === 'denied' ? 'Open Settings' : access === 'unsupported' || granted ? undefined : 'Sync'}
           onAction={() => (access === 'denied' ? Linking.openSettings() : loadContacts(true))}
         />
-        <Setting
+        {FEATURES.money ? <Setting
           title="Venmo"
           detail={profile?.venmo ? `@${profile.venmo}` : 'Link it so friends can pay you in one tap'}
           action={profile?.venmo ? 'Change' : 'Link'}
           onAction={() => router.push({ pathname: '/profile', params: { edit: '1' } })}
-        />
+        /> : null}
         <Setting title="Find friends" detail="Search, follow, invite" action="Open" onAction={() => router.push('/friends')} />
         <Setting
           title="Appearance"
@@ -199,6 +199,6 @@ const st = StyleSheet.create({
   head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   stats: { flexDirection: 'row', gap: 28, marginTop: 4 },
   rival: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  h2h: { fontFamily: font.black, fontSize: 22, letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
+  h2h: { fontFamily: font.black, fontSize: 22, letterSpacing: -0.28, fontVariant: ['tabular-nums'] },
   setting: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: StyleSheet.hairlineWidth },
 });

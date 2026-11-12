@@ -163,11 +163,11 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
 const st = StyleSheet.create({
   scope: { flexDirection: 'row', borderRadius: 999, padding: 4 },
   scopeOpt: { borderRadius: 999, paddingVertical: 10 },
-  headline: { fontFamily: font.black, fontSize: 34, lineHeight: 36, letterSpacing: -1.5 },
+  headline: { fontFamily: font.black, fontSize: 34, lineHeight: 36, letterSpacing: -0.52 },
   switch: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 },
-  boardTab: { fontFamily: font.heavy, fontSize: 18, letterSpacing: -0.5, paddingBottom: 4, borderBottomWidth: 2.5 },
+  boardTab: { fontFamily: font.heavy, fontSize: 18, letterSpacing: -0.17, paddingBottom: 4, borderBottomWidth: 2.5 },
   windowRow: { flexDirection: 'row', gap: 14, alignItems: 'center', flexWrap: 'wrap' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 8 },
-  rank: { fontFamily: font.black, fontSize: 26, letterSpacing: -1, width: 32, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  value: { fontFamily: font.black, fontSize: 22, letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
+  rank: { fontFamily: font.black, fontSize: 26, letterSpacing: -0.35, width: 32, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  value: { fontFamily: font.black, fontSize: 22, letterSpacing: -0.28, fontVariant: ['tabular-nums'] },
 });

@@ -36,6 +36,6 @@ export function Moment({ visible, color, title, sub, onDone }: { visible: boolea
 
 const st = StyleSheet.create({
   wrap: { justifyContent: 'flex-end', padding: 28, paddingBottom: 90, gap: 14 },
-  title: { fontFamily: font.black, fontSize: 92, lineHeight: 84, letterSpacing: -5, color: '#FFFFFF', transformOrigin: 'left bottom' },
-  sub: { fontFamily: font.heavy, fontSize: 22, lineHeight: 26, letterSpacing: -0.6, color: '#FFFFFF' },
+  title: { fontFamily: font.black, fontSize: 92, lineHeight: 84, letterSpacing: -1.75, color: '#FFFFFF', transformOrigin: 'left bottom' },
+  sub: { fontFamily: font.heavy, fontSize: 22, lineHeight: 26, letterSpacing: -0.21, color: '#FFFFFF' },
 });

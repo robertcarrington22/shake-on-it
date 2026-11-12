@@ -159,6 +159,6 @@ const st = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 2, paddingBottom: 6 },
-  input: { flex: 1, fontFamily: font.heavy, fontSize: 20, letterSpacing: -0.5, paddingVertical: 6 },
+  input: { flex: 1, fontFamily: font.heavy, fontSize: 20, letterSpacing: -0.17, paddingVertical: 6 },
   tick: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

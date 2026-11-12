@@ -17,6 +17,7 @@ import { NavButton, Screen } from '@/components/Screen';
 import { ShakeToAccept } from '@/components/ShakeToAccept';
 import { Poster } from '@/components/Poster';
 import { Avatar, Btn, Press, T } from '@/components/ui';
+import { FEATURES } from '@/lib/features';
 
 const W = '#FFFFFF';
 const W2 = 'rgba(255,255,255,0.72)';
@@ -471,7 +472,7 @@ export default function BetPage() {
           </>
         );
       }
-      const handle = venmoFor(v.theirId);
+      const handle = FEATURES.money ? venmoFor(v.theirId) : null;
       const amount = cashAmount(v.owedNow);
       if (venmoPending) {
         return (

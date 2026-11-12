@@ -112,6 +112,6 @@ export default function Verify() {
 const st = StyleSheet.create({
   boxes: { flexDirection: 'row', gap: 8, marginTop: 32, marginBottom: 14 },
   box: { flex: 1, aspectRatio: 0.82, maxWidth: 60, borderRadius: radius.md, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  digit: { fontFamily: font.black, fontSize: 30, letterSpacing: -1 },
+  digit: { fontFamily: font.black, fontSize: 30, letterSpacing: -0.35 },
   hidden: { position: 'absolute', opacity: 0, width: 1, height: 1 },
 });

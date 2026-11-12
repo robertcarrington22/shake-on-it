@@ -296,7 +296,15 @@ function GroupsPage({ groups, grabs, invites, onAnswer }: {
 }
 
 /** "$20." stays tight; a typed stake gets a colon so the sentence still reads. */
-const owedBit = (s: string) => (s.startsWith('$') ? ` ${s}.` : `: ${s.charAt(0).toLowerCase()}${s.slice(1).replace(/\.$/, '')}.`);
+const owedBit = (s: string) => {
+  const t = s.trim().replace(/\.$/, '');
+  if (t.startsWith('$')) return ` ${t}.`;
+  const buys = t.match(/^(?:the )?loser (?:buys|owes) (.+)$/i); // "loser buys the next round" -> "owes you the next round."
+  if (buys) return ` ${buys[1]}.`;
+  // "loser cooks dinner" -> "You owe Priya. Loser cooks dinner." (a colon would read "you owe: loser cooks").
+  if (/^(?:the )?loser\s/i.test(t)) return `. ${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
+  return `: ${t.charAt(0).toLowerCase()}${t.slice(1)}.`;
+};
 
 const usd = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
@@ -321,7 +329,7 @@ function TheTab({ owed, owe, w, l, live, risk, toWin, nameFor }: {
       ) : null /* nothing owed: no headline, just the stats line */}
       <T v="mono" c={t.ink3}>
         {lines.length > 3 ? `+${lines.length - 3} more  ·  ` : ''}{w}–{l}  ·  {live} live
-        {risk > 0 ? `  ·  ${usd(risk)} to win ${usd(toWin)}` : ''}
+        {FEATURES.money && risk > 0 ? `  ·  ${usd(risk)} to win ${usd(toWin)}` : ''}
       </T>
     </View>
   );
@@ -362,16 +370,16 @@ const st = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 10 },
   tabs: { flexDirection: 'row', gap: 20, alignItems: 'center' },
   tabBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44 },
-  tab: { fontFamily: font.black, fontSize: 26, letterSpacing: -1.2 },
+  tab: { fontFamily: font.black, fontSize: 26, letterSpacing: -0.42 },
   find: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 14 },
-  tabLine: { fontFamily: font.black, fontSize: 34, lineHeight: 36, letterSpacing: -1.5 },
+  tabLine: { fontFamily: font.black, fontSize: 28, lineHeight: 33, letterSpacing: -0.52 },
   secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 2 },
   fabWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   fab: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 60, paddingHorizontal: 28, borderRadius: radius.pill,
-    shadowColor: '#FF4F17', shadowOpacity: 0.35, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
-  fabText: { fontFamily: font.heavy, fontSize: 18, color: '#FFFFFF', letterSpacing: -0.4 },
-  big: { fontFamily: font.black, fontSize: 64, lineHeight: 60, letterSpacing: -3.5 },
+    shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
+  fabText: { fontFamily: font.heavy, fontSize: 18, color: '#FFFFFF', letterSpacing: -0.14 },
+  big: { fontFamily: font.black, fontSize: 52, lineHeight: 56, letterSpacing: -1.22 },
 });

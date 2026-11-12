@@ -85,11 +85,11 @@ export default function Welcome() {
 }
 
 const st = StyleSheet.create({
-  mark: { fontFamily: font.black, fontSize: 84, lineHeight: 76, letterSpacing: -5, color: '#FFFFFF' },
+  mark: { fontFamily: font.black, fontSize: 64, lineHeight: 64, letterSpacing: -1.75, color: '#FFFFFF' },
   link: { color: '#FFFFFF', fontFamily: font.bold, textDecorationLine: 'underline' },
-  markSmall: { fontSize: 56, lineHeight: 52, letterSpacing: -3 },
-  tag: { fontFamily: font.heavy, fontSize: 24, lineHeight: 28, letterSpacing: -0.8, color: '#FFFFFF' },
+  markSmall: { fontSize: 46, lineHeight: 48, letterSpacing: -1.05 },
+  tag: { fontFamily: font.heavy, fontSize: 20, lineHeight: 26, letterSpacing: -0.28, color: '#FFFFFF' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 2.5, borderBottomColor: '#FFFFFF', paddingBottom: 6 },
-  cc: { fontFamily: font.black, fontSize: 32, letterSpacing: -1, color: 'rgba(255,255,255,0.6)' },
-  input: { flex: 1, minWidth: 0, fontFamily: font.black, fontSize: 32, letterSpacing: -1.2, color: '#FFFFFF', height: 52, paddingVertical: 0 },
+  cc: { fontFamily: font.black, fontSize: 28, letterSpacing: -0.35, color: 'rgba(255,255,255,0.6)' },
+  input: { flex: 1, minWidth: 0, fontFamily: font.black, fontSize: 28, letterSpacing: -0.42, color: '#FFFFFF', height: 52, paddingVertical: 0 },
 });

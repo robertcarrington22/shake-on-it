@@ -8,6 +8,7 @@ import { font, useTheme } from '@/lib/theme';
 import { useSession } from '@/state/session';
 import { NavButton, Screen } from '@/components/Screen';
 import { Btn, Field, Press, T } from '@/components/ui';
+import { FEATURES } from '@/lib/features';
 
 /** Onboarding step two (and "Edit profile" later): the face and name friends see on every bet. */
 export default function ProfileSetup() {
@@ -107,7 +108,7 @@ export default function ProfileSetup() {
           returnKeyType="done"
           onSubmitEditing={save}
         />
-        <View style={{ gap: 6 }}>
+        {FEATURES.money ? <View style={{ gap: 6 }}>
           <Field
             label="venmo (optional)"
             value={venmo}
@@ -118,7 +119,7 @@ export default function ProfileSetup() {
             maxLength={31}
           />
           <T v="small" c={t.ink2}>When you win, friends can pay you in one tap. Only people you bet with see it.</T>
-        </View>
+        </View> : null}
         {err ? <T v="small" c={t.bad}>{err}</T> : null}
       </View>
     </Screen>
@@ -128,5 +129,5 @@ export default function ProfileSetup() {
 const st = StyleSheet.create({
   photo: { width: 112, height: 112, borderRadius: 56 },
   empty: { alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderStyle: 'dashed' },
-  letter: { fontFamily: font.black, fontSize: 52, letterSpacing: -2 },
+  letter: { fontFamily: font.black, fontSize: 52, letterSpacing: -0.7 },
 });

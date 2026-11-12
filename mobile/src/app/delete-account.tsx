@@ -49,7 +49,7 @@ export default function DeleteAccount() {
         <T v="display">Delete your account</T>
         <T v="body" c={t.ink2}>This is permanent. Here’s exactly what happens:</T>
         <View style={{ gap: 10, marginTop: 4 }}>
-          <Line t="Gone" d="Your profile, photo, phone number, Venmo handle, follows, and trash talk." />
+          <Line t="Gone" d="Your profile, photo, phone number, follows, and trash talk." />
           <Line t="Gone" d="Every bet you made, for everyone in it." />
           <Line t="Anonymous" d="Bets you took stay on the other person’s tab as “Deleted account”, without your name or number." />
           <Line t="Called off" d="Anything still open with you is called off, so nobody owes anybody." />

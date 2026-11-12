@@ -3,7 +3,7 @@
     "name": "Shake On It",
     "slug": "shake-on-it",
     "scheme": "shakeonit",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -68,7 +68,7 @@
       [
         "expo-notifications",
         {
-          "color": "#FF4F17",
+          "color": "#0E0D0B",
           "defaultChannel": "bets"
         }
       ]

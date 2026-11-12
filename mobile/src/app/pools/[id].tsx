@@ -181,10 +181,10 @@ function DebtRow({ d, me, first: isFirst, question, stake, onDone }: { d: PoolDe
 
 const st = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  q: { fontFamily: font.black, fontSize: 34, lineHeight: 36, letterSpacing: -1.4 },
+  q: { fontFamily: font.black, fontSize: 34, lineHeight: 36, letterSpacing: -0.49 },
   opt: { borderWidth: 2, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
   optTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  optLabel: { fontFamily: font.heavy, fontSize: 22, letterSpacing: -0.6, flexShrink: 1 },
+  optLabel: { fontFamily: font.heavy, fontSize: 22, letterSpacing: -0.21, flexShrink: 1 },
   faces: { flexDirection: 'row' },
   debt: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 14 },
 });

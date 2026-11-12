@@ -135,7 +135,7 @@ export default function NewBet() {
   const [stakes, setStakes] = useState(''); // what I owe if I lose (and, when even, what they owe too)
   const [theirStakes, setTheirStakes] = useState(''); // what they owe if they lose (uneven only)
   const [kind, setKind] = useState<StakesKind>('other');
-  const [money, setMoney] = useState(true); // stakes are a dollar amount, or a task you type
+  const [money, setMoney] = useState<boolean>(FEATURES.money); // stakes are a dollar amount, or a task you type
   const [amt, setAmt] = useState(''); // what I owe if I lose, in dollars (money mode)
   const [theirAmt, setTheirAmt] = useState(''); // what they owe if they lose, typed (money + odds)
   const [maker, setMaker] = useState(false); // odds maker open: the line sets their amount instead of typing it
@@ -281,7 +281,7 @@ export default function NewBet() {
     );
   }
 
-  /* ---------- review (orange field) ---------- */
+  /* ---------- review (brand field) ---------- */
   if (step === 'review' && (who || toGroup)) {
     return (
       <RevealContext.Provider value={kb.reveal}>
@@ -498,9 +498,9 @@ export default function NewBet() {
                 </Press>
               </View>
             )}
-            <Press onPress={() => { setSpread(true); setCustomSides(false); }} accessibilityLabel="Sports spread">
+            {FEATURES.money ? <Press onPress={() => { setSpread(true); setCustomSides(false); }} accessibilityLabel="Sports spread">
               <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>Sports spread (Duke -3.5)</T>
-            </Press>
+            </Press> : null}
             </>
             )}
           </>
@@ -509,13 +509,13 @@ export default function NewBet() {
         {step === 'stakes' && (
           <>
             <T v="display">What’s on the line?</T>
-            <View style={[st.toggle, { backgroundColor: t.sunk }]}>
+            {FEATURES.money ? <View style={[st.toggle, { backgroundColor: t.sunk }]}>
               {[true, false].map((m) => (
                 <Press key={String(m)} onPress={() => setMoney(m)} style={[st.toggleOpt, money === m && { backgroundColor: t.ink }]} flex={1}>
                   <T v="bodyStrong" c={money === m ? t.bg : t.ink2} center>{m ? 'Money' : 'Something else'}</T>
                 </Press>
               ))}
-            </View>
+            </View> : null}
 
             {!odds ? (
               money ? (
@@ -616,7 +616,7 @@ export default function NewBet() {
             )}
 
             <Press onPress={() => setOdds((o) => !o)} accessibilityLabel={odds ? 'Same stakes for both' : 'Different stakes for each side'}>
-              <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>{odds ? 'Same for both of us' : 'Different odds'}</T>
+              <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>{odds ? 'Same for both of us' : FEATURES.money ? 'Different odds' : 'Different stakes for each side'}</T>
             </Press>
           </>
         )}
@@ -900,19 +900,19 @@ const st = StyleSheet.create({
   nav: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   progress: { flex: 1, flexDirection: 'row', gap: 4 },
   pseg: { flex: 1, height: 4, borderRadius: 2 },
-  terms: { fontFamily: font.black, fontSize: 36, lineHeight: 38, letterSpacing: -1.6, minHeight: 120, textAlignVertical: 'top', padding: 0 },
+  terms: { fontFamily: font.black, fontSize: 36, lineHeight: 38, letterSpacing: -0.56, minHeight: 120, textAlignVertical: 'top', padding: 0 },
   oddsRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   step: { width: 56, height: 56, borderRadius: 28, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontFamily: font.black, fontSize: 30, lineHeight: 34 },
-  oddsNum: { fontFamily: font.black, fontSize: 48, lineHeight: 52, letterSpacing: -2 },
+  oddsNum: { fontFamily: font.black, fontSize: 48, lineHeight: 52, letterSpacing: -0.7 },
   chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
   groupChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 },
-  side: { fontFamily: font.heavy, fontSize: 16, letterSpacing: -0.3 },
+  side: { fontFamily: font.heavy, fontSize: 16, letterSpacing: -0.1 },
   callRow: { flexDirection: 'row', gap: 16 },
   yesNo: { flexDirection: 'row', gap: 10 },
   yn: { height: 72, borderRadius: radius.lg, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  ynText: { fontFamily: font.black, fontSize: 30, letterSpacing: -1.2 },
+  ynText: { fontFamily: font.black, fontSize: 30, letterSpacing: -0.42 },
   ynFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   timingHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   dayChip: { width: 58, borderRadius: radius.md, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.16)', gap: 2 },
@@ -920,11 +920,11 @@ const st = StyleSheet.create({
   toggle: { flexDirection: 'row', borderRadius: radius.md, padding: 4, backgroundColor: 'rgba(255,255,255,0.16)' },
   toggleOpt: { borderRadius: radius.sm + 2, paddingVertical: 12 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 2, paddingBottom: 4 },
-  searchInput: { flex: 1, fontFamily: font.heavy, fontSize: 22, letterSpacing: -0.6, height: 48 },
+  searchInput: { flex: 1, fontFamily: font.heavy, fontSize: 22, letterSpacing: -0.21, height: 48 },
   allow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderRadius: radius.md, padding: 16 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   dot: { width: 10, height: 10, borderRadius: 5 },
   quote: { borderLeftWidth: 3, paddingLeft: 14, gap: 4, marginTop: 8 },
-  sentTitle: { fontFamily: font.black, fontSize: 96, lineHeight: 88, letterSpacing: -5, color: '#FFFFFF' },
-  sentSub: { fontFamily: font.heavy, fontSize: 22, lineHeight: 26, letterSpacing: -0.6, color: '#FFFFFF' },
+  sentTitle: { fontFamily: font.black, fontSize: 96, lineHeight: 88, letterSpacing: -1.75, color: '#FFFFFF' },
+  sentSub: { fontFamily: font.heavy, fontSize: 22, lineHeight: 26, letterSpacing: -0.21, color: '#FFFFFF' },
 });

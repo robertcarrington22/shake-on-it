@@ -50,7 +50,7 @@ export function owedOf(b: Stakes): string {
 }
 /** "loser owes $20", but a typed stake that already names the loser ("loser buys tacos") reads as-is. */
 export function loserOwes(s: string): string {
-  return /^(the )?loser/i.test(s.trim()) ? s.trim().replace(/^./, (c) => c.toLowerCase()) : `loser owes ${s}`;
+  return /^(the )?loser\b/i.test(s.trim()) ? s.trim().replace(/^./, (c) => c.toLowerCase()) : `loser owes ${s}`;
 }
 
 /** One line for lists and feeds, from a neutral or "my" point of view. */

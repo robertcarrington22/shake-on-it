@@ -131,7 +131,7 @@ function Row({ name, seed, image, action, on, onAction, onOpen, first }: {
 
 const st = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 2, paddingBottom: 4, marginTop: 18 },
-  input: { flex: 1, fontFamily: font.heavy, fontSize: 22, letterSpacing: -0.6, height: 48 },
+  input: { flex: 1, fontFamily: font.heavy, fontSize: 22, letterSpacing: -0.21, height: 48 },
   sync: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderRadius: 16, padding: 16, marginTop: 22 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   who: { flexDirection: 'row', alignItems: 'center', gap: 12 },

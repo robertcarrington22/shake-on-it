@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { asMoney, dueLabel, fmtDate } from '@/lib/bets';
+import { FEATURES } from '@/lib/features';
 import { font } from '@/lib/theme';
 import { Avatar, T } from './ui';
 import { InvisibleInk } from './InvisibleInk';
@@ -49,14 +50,14 @@ export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, s
         // Odds read like a sportsbook line, from the `me` side: "you risk $25 to win $10".
         <View style={st.odds}>
           <View style={{ gap: 2 }}>
-            <T v="mono" c={sub}>{meLabel === 'You' ? 'you risk' : `${first(meLabel).toLowerCase()} risks`}</T>
+            <T v="mono" c={sub}>{FEATURES.money ? (meLabel === 'You' ? 'you risk' : `${first(meLabel).toLowerCase()} risks`) : (meLabel === 'You' ? 'if you lose' : `if ${first(meLabel).toLowerCase()} loses`)}</T>
             <Text style={[st.stakes, { color: fg }]}>{stakes}</Text>
           </View>
           <View style={{ gap: 2 }}>
-            <T v="mono" c={sub}>to win</T>
+            <T v="mono" c={sub}>{FEATURES.money ? 'to win' : `if ${themFirst.toLowerCase()} loses`}</T>
             <Text style={[st.stakes, { color: fg }]}>{theirStakes}</Text>
           </View>
-          {line ? (
+          {FEATURES.money && line ? (
             <View style={{ gap: 2 }}>
               <T v="mono" c={sub}>odds</T>
               <Text style={[st.stakes, { color: fg }]}>{line}</Text>
@@ -132,13 +133,13 @@ function SecretTerms({ terms, fg, sub }: { terms: string; fg: string; sub: strin
 }
 
 const st = StyleSheet.create({
-  terms: { fontFamily: font.black, fontSize: 40, lineHeight: 41, letterSpacing: -1.8 },
+  terms: { fontFamily: font.black, fontSize: 32, lineHeight: 37, letterSpacing: -0.63 },
   side: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  call: { fontFamily: font.heavy, fontSize: 20, lineHeight: 24, letterSpacing: -0.6 },
-  stakes: { fontFamily: font.black, fontSize: 28, lineHeight: 30, letterSpacing: -1 },
+  call: { fontFamily: font.heavy, fontSize: 20, lineHeight: 24, letterSpacing: -0.21 },
+  stakes: { fontFamily: font.black, fontSize: 24, lineHeight: 29, letterSpacing: -0.35 },
   odds: { flexDirection: 'row', gap: 36, flexWrap: 'wrap' },
   sig: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 10 },
-  sigNames: { fontFamily: font.heavy, fontSize: 18, letterSpacing: -0.5, flexShrink: 1 },
+  sigNames: { fontFamily: font.heavy, fontSize: 18, letterSpacing: -0.17, flexShrink: 1 },
   won: { borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
-  wonText: { fontFamily: font.heavy, fontSize: 13, color: '#0E0D0B', letterSpacing: -0.2 },
+  wonText: { fontFamily: font.heavy, fontSize: 13, color: '#0E0D0B', letterSpacing: -0.07 },
 });

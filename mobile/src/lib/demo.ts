@@ -194,7 +194,7 @@ function seed() {
 
   const miami = add(base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: clyde.phone, taker_id: clyde.id, taker_name: 'Clyde Osei',
     terms: 'Miami wins the college football national championship', maker_call: 'Miami doesn’t win it', taker_call: 'Miami wins it',
-    stakes: '$50', taker_stakes: '$10', stakes_kind: 'cash', settle_by: day(100), status: 'live',
+    stakes: 'Loser buys dinner', stakes_kind: 'meal', settle_by: day(100), status: 'live',
     accepted_at: iso(2), created_at: iso(2, 3), updated_at: iso(2) }),
     [['me', 'offered', null, iso(2, 3)], [clyde.id, 'shook', null, iso(2)]]);
   say(miami.id, clyde.id, '5 to 1 and you still think they choke', iso(1, 20));
@@ -209,14 +209,14 @@ function seed() {
 
   const run = add(base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: priya.phone, taker_id: priya.id, taker_name: 'Priya Shah',
     terms: 'I run a sub-25 minute 5K before Thanksgiving', maker_call: 'I can do it', taker_call: 'No chance',
-    stakes: '$50', stakes_kind: 'cash', settle_by: day(55), status: 'live', accepted_at: iso(6), created_at: iso(6, 3), updated_at: iso(6) }),
+    stakes: 'Loser runs the next 5K in a costume', stakes_kind: 'dare', settle_by: day(55), status: 'live', accepted_at: iso(6), created_at: iso(6, 3), updated_at: iso(6) }),
     [['me', 'offered', null, iso(6, 3)], [priya.id, 'shook', null, iso(6)]]);
   say(run.id, priya.id, 'I’ve seen you take the elevator to the 2nd floor', iso(5));
   watch(run.id, marcus.id);
 
   add(base({ maker_id: 'me', maker_phone: ME.phone, taker_phone: jake.phone, taker_id: jake.id, taker_name: 'Jake Moreno',
     terms: 'Eagles beat the Cowboys on Sunday', maker_call: 'Eagles', taker_call: 'Cowboys',
-    stakes: '$20', stakes_kind: 'cash', settle_by: day(-4), status: 'owed', outcome: 'maker', called_by: 'me',
+    stakes: 'Loser buys the next round', stakes_kind: 'drinks', settle_by: day(-4), status: 'owed', outcome: 'maker', called_by: 'me',
     accepted_at: iso(9), called_at: iso(4), settled_at: iso(4), created_at: iso(9, 2), updated_at: iso(4) }),
     [['me', 'offered', null, iso(9, 2)], [jake.id, 'shook', null, iso(9)], ['me', 'called', 'maker', iso(4, 1)], [jake.id, 'confirmed', 'maker', iso(4)]]);
 
@@ -233,7 +233,7 @@ function seed() {
 
   add(base({ maker_id: marcus.id, maker_phone: marcus.phone, taker_phone: ME.phone, taker_id: 'me', taker_name: 'You',
     terms: 'You can’t name all 50 state capitals', maker_call: 'You can’t', taker_call: 'Watch me',
-    stakes: '$20', stakes_kind: 'cash', status: 'paid', outcome: 'taker', called_by: 'me',
+    stakes: 'Loser buys coffee', stakes_kind: 'meal', status: 'paid', outcome: 'taker', called_by: 'me',
     accepted_at: iso(40), called_at: iso(39), settled_at: iso(39), paid_at: iso(37), created_at: iso(40, 1), updated_at: iso(37) }),
     [[marcus.id, 'offered', null, iso(40, 1)], ['me', 'shook', null, iso(40)], ['me', 'called', 'taker', iso(39, 1)],
      [marcus.id, 'confirmed', 'taker', iso(39)], [marcus.id, 'paid', null, iso(38)], ['me', 'received', null, iso(37)]]);
@@ -241,7 +241,7 @@ function seed() {
   // ---- your friends, betting each other ----
   const marathon = add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: marcus.phone, taker_id: marcus.id, taker_name: 'Marcus Bell',
     terms: 'Jake runs the NYC Marathon in under 4 hours', maker_call: 'Sub-4, easy', taker_call: 'Not a chance',
-    stakes: '$100', taker_stakes: '$25', stakes_kind: 'cash', settle_by: day(33), status: 'live',
+    stakes: 'Loser cleans the other’s car', stakes_kind: 'dare', settle_by: day(33), status: 'live',
     accepted_at: iso(0, 6), created_at: iso(0, 8), updated_at: iso(0, 6) }),
     [[jake.id, 'offered', null, iso(0, 8)], [marcus.id, 'shook', null, iso(0, 6)]]);
   say(marathon.id, marcus.id, 'He’s been training on the couch', iso(0, 5));
@@ -264,7 +264,7 @@ function seed() {
      [sam.id, 'confirmed', 'taker', iso(10)], [sam.id, 'paid', null, iso(9, 2)], [marcus.id, 'received', null, iso(9)]]);
 
   add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: priya.phone, taker_id: priya.id, taker_name: 'Priya Shah',
-    terms: 'A private one you shouldn’t see', maker_call: 'x', taker_call: 'y', stakes: '$5', status: 'live',
+    terms: 'A private one you shouldn’t see', maker_call: 'x', taker_call: 'y', stakes: 'Loser buys tacos', status: 'live',
     visibility: 'private', accepted_at: iso(3), created_at: iso(3), updated_at: iso(3) }), []);
 
   // A few settled bets between friends in the last month, so the leaderboard has a race.
@@ -274,11 +274,11 @@ function seed() {
       maker_call: 'Yes', taker_call: 'No', stakes, stakes_kind: stakes.startsWith('$') ? 'cash' : 'other',
       status: paidAfter === null ? 'owed' : 'paid', outcome, called_by: m.id, accepted_at: iso(days + 2), called_at: iso(days),
       settled_at: iso(days), paid_at: paidAfter === null ? null : iso(days - paidAfter), created_at: iso(days + 2), updated_at: iso(days) }), []);
-  settled(jake, clyde, 'Clyde finishes Elden Ring this month', '$40', 'taker', 12, 1);
-  settled(marcus, priya, 'Priya beats Marcus at pickleball', '$15', 'taker', 3, null);
-  settled(clyde, priya, 'Priya can name 10 Taylor Swift songs in a minute', '$25', 'maker', 6, 1);
-  settled(jake, marcus, 'Jake eats three hot dogs in five minutes', '$10', 'maker', 9, 0);
-  settled(clyde, marcus, 'Marcus makes a half-court shot in 10 tries', '$30', 'maker', 15, 2);
+  settled(jake, clyde, 'Clyde finishes Elden Ring this month', 'Loser buys dinner', 'taker', 12, 1);
+  settled(marcus, priya, 'Priya beats Marcus at pickleball', 'Round of drinks', 'taker', 3, null);
+  settled(clyde, priya, 'Priya can name 10 Taylor Swift songs in a minute', 'Loser sings karaoke', 'maker', 6, 1);
+  settled(jake, marcus, 'Jake eats three hot dogs in five minutes', 'Loser buys hot dogs', 'maker', 9, 0);
+  settled(clyde, marcus, 'Marcus makes a half-court shot in 10 tries', 'Loser buys wings', 'maker', 15, 2);
 
   // ---- groups ----
   const now = Date.now();
@@ -289,7 +289,7 @@ function seed() {
     season_no: 1, season_length: 'quarter', season_start: iso(30), join_code: 'FFL777', past: [] };
   chats = {
     [uva.id]: [
-      { id: messageId++, author: jake.id, body: 'Duke covers Saturday. Book it.', created_at: iso(0, 9) },
+      { id: messageId++, author: jake.id, body: 'Duke by double digits. Calling it now.', created_at: iso(0, 9) },
       { id: messageId++, author: priya.id, body: 'You said that last year', created_at: iso(0, 8) },
       { id: messageId++, author: clyde.id, body: 'Reigning champ has entered the chat 👑', created_at: iso(0, 6) },
     ],
@@ -301,24 +301,24 @@ function seed() {
   groups = [uva, fantasy, golf];
   // Up for grabs right now: Jake threw one out to the UVA group.
   add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: '', taker_name: 'Open bet', taker_phone_entered: false,
-    terms: 'Duke covers the spread on Saturday', maker_call: 'Duke covers', taker_call: 'Duke doesn’t cover',
-    stakes: '$10', taker_stakes: '$30', odds_line: '+300', stakes_kind: 'cash', visibility: 'group', group_id: uva.id,
+    terms: 'Duke beats UNC on Saturday', maker_call: 'Duke wins', taker_call: 'UNC wins',
+    stakes: 'Loser buys wings', stakes_kind: 'meal', visibility: 'group', group_id: uva.id,
     open: true, open_until: new Date(now + 17 * 36e5).toISOString(), created_at: iso(0, 7), updated_at: iso(0, 7) }),
     [[jake.id, 'offered', null, iso(0, 7)]]);
   // Already taken; only the fantasy group can watch.
   add(base({ maker_id: marcus.id, maker_phone: marcus.phone, taker_phone: sam.phone, taker_id: sam.id, taker_name: 'Sam Ortiz',
-    terms: 'Sam’s team finishes last in the league', maker_call: 'Dead last', taker_call: 'Not last', stakes: '$25', stakes_kind: 'cash',
+    terms: 'Sam’s team finishes last in the league', maker_call: 'Dead last', taker_call: 'Not last', stakes: 'Loser wears a Cowboys hat for a week', stakes_kind: 'dare',
     status: 'live', visibility: 'group', group_id: fantasy.id, open: true, accepted_at: iso(2), created_at: iso(2, 5), updated_at: iso(2) }),
     [[marcus.id, 'offered', null, iso(2, 5)], [sam.id, 'shook', null, iso(2)]]);
 
   // A pick'em waiting on your pick, and a settled over/under where Sam still owes you.
   pools = [{
     id: 'p_uva', group_id: uva.id, creator: jake.id, kind: 'pickem', question: 'Who wins UVA vs Duke on Saturday?', line: null,
-    stake: '$10', stakes_kind: 'cash', lock_at: new Date(now + 20 * 36e5).toISOString(), status: 'open', winning_idx: null, called_at: null,
+    stake: 'Loser buys pizza', stakes_kind: 'meal', lock_at: new Date(now + 20 * 36e5).toISOString(), status: 'open', winning_idx: null, called_at: null,
     settled_at: null, created_at: iso(0, 3), labels: ['UVA', 'Duke'], picks: new Map([[jake.id, 0], [priya.id, 1], [marcus.id, 0]]), debts: [],
   }, {
     id: 'p_trades', group_id: fantasy.id, creator: marcus.id, kind: 'overunder', question: 'Trades in the league this week', line: 2.5,
-    stake: '$5', stakes_kind: 'cash', lock_at: iso(6), status: 'settled', winning_idx: 0, called_at: iso(2), settled_at: iso(1),
+    stake: 'Round of drinks', stakes_kind: 'drinks', lock_at: iso(6), status: 'settled', winning_idx: 0, called_at: iso(2), settled_at: iso(1),
     created_at: iso(8), labels: ['Over 2.5', 'Under 2.5'], picks: new Map([['me', 0], [sam.id, 1], [lena.id, 0], [marcus.id, 1]]),
     debts: [
       { id: debtId++, from: sam.id, to: 'me', amount: 5, paid_at: null, confirmed_at: null },

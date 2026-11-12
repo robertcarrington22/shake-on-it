@@ -12,4 +12,11 @@ export const FEATURES = {
   multiTakers: false,
   /** The per-person "Settle up" summary on a group page. */
   groupSettleUp: false,
+  /**
+   * Dollar stakes, odds, sports spreads, and the Venmo pay button.
+   * OFF since Nov 12, 2026: App Review rejected 1.0 under 5.3.4 (real-money gambling) because of these.
+   * Stakes are things (dinner, a round, push-ups). Do NOT flip this back on over the air: that would be
+   * shipping features App Review didn't see. Only with a licensed setup and a new review.
+   */
+  money: false,
 } as const;

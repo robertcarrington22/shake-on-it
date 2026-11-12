@@ -29,7 +29,7 @@ async function ensureChannel() {
       name: 'Bets',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 120, 80, 120],
-      lightColor: '#FF4F17',
+      lightColor: '#0E0D0B',
     });
   }
 }
