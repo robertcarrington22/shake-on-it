@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { asMoney, timeLeft } from '@/lib/bets';
+import { asMoney, loserOwes, timeLeft } from '@/lib/bets';
 import { font, useTheme } from '@/lib/theme';
 import type { Card } from '@/lib/types';
 import { Avatar, Press, T } from './ui';
@@ -15,7 +15,7 @@ export function OpenBetRow({ c, first, showGroup = true }: { c: Card; first?: bo
   const maker = c.maker.name.split(' ')[0];
   const risk = asMoney(c.taker_stakes ?? c.stakes);
   const win = asMoney(c.stakes);
-  const money = c.taker_stakes ? `you’d risk ${risk} to win ${win}` : `loser owes ${win}`;
+  const money = c.taker_stakes ? `you’d risk ${risk} to win ${win}` : loserOwes(win);
   return (
     <Press
       onPress={() => router.push({ pathname: '/bet/[id]', params: { id: c.id } })}

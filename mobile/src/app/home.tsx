@@ -295,6 +295,9 @@ function GroupsPage({ groups, grabs, invites, onAnswer }: {
   );
 }
 
+/** "$20." stays tight; a typed stake gets a colon so the sentence still reads. */
+const owedBit = (s: string) => (s.startsWith('$') ? ` ${s}.` : `: ${s.charAt(0).toLowerCase()}${s.slice(1).replace(/\.$/, '')}.`);
+
 const usd = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
 
 /** The tab, said out loud: who owes whom, in one or two sentences. */
@@ -303,8 +306,8 @@ function TheTab({ owed, owe, w, l, live, risk, toWin, nameFor }: {
 }) {
   const t = useTheme();
   const lines = [
-    ...owed.map((v) => ({ v, el: <><Text style={{ color: t.ink }}>{nameFor(v.theirPhone, v.theirId).split(' ')[0]} owes you </Text><Text style={{ color: t.good }}>{v.owedNow}.</Text></> })),
-    ...owe.map((v) => ({ v, el: <><Text style={{ color: t.ink }}>You owe {nameFor(v.theirPhone, v.theirId).split(' ')[0]} </Text><Text style={{ color: t.bad }}>{v.owedNow}.</Text></> })),
+    ...owed.map((v) => ({ v, el: <><Text style={{ color: t.ink }}>{nameFor(v.theirPhone, v.theirId).split(' ')[0]} owes you</Text><Text style={{ color: t.good }}>{owedBit(v.owedNow)}</Text></> })),
+    ...owe.map((v) => ({ v, el: <><Text style={{ color: t.ink }}>You owe {nameFor(v.theirPhone, v.theirId).split(' ')[0]}</Text><Text style={{ color: t.bad }}>{owedBit(v.owedNow)}</Text></> })),
   ];
   const shown = lines.slice(0, 3);
   return (
@@ -317,8 +320,8 @@ function TheTab({ owed, owe, w, l, live, risk, toWin, nameFor }: {
         ))
       ) : null /* nothing owed: no headline, just the stats line */}
       <T v="mono" c={t.ink3}>
-        {lines.length > 3 ? `+${lines.length - 3} more  ·  ` : ''}{w}–{l} lifetime  ·  {live} live
-        {risk > 0 ? `  ·  ${usd(risk)} at risk to win ${usd(toWin)}` : ''}
+        {lines.length > 3 ? `+${lines.length - 3} more  ·  ` : ''}{w}–{l}  ·  {live} live
+        {risk > 0 ? `  ·  ${usd(risk)} to win ${usd(toWin)}` : ''}
       </T>
     </View>
   );

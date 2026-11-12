@@ -298,7 +298,7 @@ export default function NewBet() {
             theirStakes={odds ? theirStake : null}
             line={money && odds && maker && odd !== 100 ? oddsLabel(odd) : null}
             settleBy={when.date}
-            settleLabel={when.rough ?? null}
+            settleLabel=""
             pending="them"
             invited={!toGroup && !who!.onApp}
             fg="#FFFFFF"
@@ -308,7 +308,10 @@ export default function NewBet() {
           {/* Timing: optional, one line until you want it. */}
           <View style={{ gap: 10 }}>
             <View style={st.timingHead}>
-              <T v="mono" c="rgba(255,255,255,0.75)">when we’ll know</T>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <T v="mono" c="rgba(255,255,255,0.75)">when we’ll know</T>
+                <T v="bodyStrong" c="#FFFFFF" lines={1}>{(when.rough ?? 'whenever').replace(/^./, (c) => c.toUpperCase())}</T>
+              </View>
               <Press onPress={() => setTiming((x) => !x)} accessibilityLabel="Change when the bet settles">
                 <T v="bodyStrong" c="#FFFFFF" style={{ textDecorationLine: 'underline' }}>{timing ? 'Done' : 'Change'}</T>
               </Press>

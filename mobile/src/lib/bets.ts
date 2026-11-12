@@ -48,9 +48,14 @@ export function stakeOf(b: Stakes, side: 'maker' | 'taker'): string {
 export function owedOf(b: Stakes): string {
   return b.outcome === 'maker' ? stakeOf(b, 'taker') : stakeOf(b, 'maker');
 }
+/** "loser owes $20", but a typed stake that already names the loser ("loser buys tacos") reads as-is. */
+export function loserOwes(s: string): string {
+  return /^(the )?loser/i.test(s.trim()) ? s.trim().replace(/^./, (c) => c.toLowerCase()) : `loser owes ${s}`;
+}
+
 /** One line for lists and feeds, from a neutral or "my" point of view. */
 export function stakesLine(b: Stakes, mine?: 'maker' | 'taker'): string {
-  if (!b.taker_stakes) return `loser owes ${asMoney(b.stakes)}`;
+  if (!b.taker_stakes) return loserOwes(asMoney(b.stakes));
   if (!mine) return `${asMoney(b.stakes)} vs ${asMoney(b.taker_stakes)}`;
   const risk = stakeOf(b, mine);
   const win = stakeOf(b, mine === 'maker' ? 'taker' : 'maker');

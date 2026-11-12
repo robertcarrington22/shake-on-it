@@ -15,7 +15,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import * as Haptics from 'expo-haptics';
-import { font, hue, radius, useTheme } from '@/lib/theme';
+import { font, radius, useTheme } from '@/lib/theme';
 import { useReveal } from '@/lib/keyboard';
 import { Check } from './icons';
 
@@ -113,15 +113,14 @@ export function Avatar({ name, seed, size = 44, image, ring, onColor }: {
 }) {
   const t = useTheme();
   const letter = (name.match(/\p{L}|\p{N}/u)?.[0] ?? '').toUpperCase();
-  const c = hue(seed);
   const box = { width: size, height: size, borderRadius: size / 2 };
   // The tint sits on a solid ground so overlapping monograms (feed pairs, watcher stacks) stay crisp.
   const inner = image ? (
     <Image source={{ uri: image }} style={box} />
   ) : (
     <View style={[box, { backgroundColor: onColor ? 'transparent' : t.surface }]}>
-      <View style={[box, st.center, { backgroundColor: onColor ? 'rgba(255,255,255,0.18)' : c + '24' }]}>
-        <Text style={{ color: onColor ? '#FFFFFF' : c, fontFamily: font.black, fontSize: size * 0.46, letterSpacing: -1, marginTop: -1 }}>{letter}</Text>
+      <View style={[box, st.center, { backgroundColor: onColor ? 'rgba(255,255,255,0.18)' : t.ink }]}>
+        <Text style={{ color: onColor ? '#FFFFFF' : t.bg, fontFamily: font.black, fontSize: size * 0.46, letterSpacing: -1, marginTop: -1 }}>{letter}</Text>
       </View>
     </View>
   );

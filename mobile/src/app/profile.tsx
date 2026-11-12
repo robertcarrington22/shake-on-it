@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { api } from '@/lib/api';
 import { cleanHandle, validHandle } from '@/lib/venmo';
-import { font, hue, useTheme } from '@/lib/theme';
+import { font, useTheme } from '@/lib/theme';
 import { useSession } from '@/state/session';
 import { NavButton, Screen } from '@/components/Screen';
 import { Btn, Field, Press, T } from '@/components/ui';
@@ -14,7 +14,7 @@ export default function ProfileSetup() {
   const t = useTheme();
   const { edit } = useLocalSearchParams<{ edit?: string }>();
   const editing = edit === '1';
-  const { session, profile, setProfile } = useSession();
+  const { profile, setProfile } = useSession();
   const [name, setName] = useState(profile?.name ?? '');
   const [photo, setPhoto] = useState<{ uri: string; mime?: string; local: boolean } | null>(
     profile?.avatar_url ? { uri: profile.avatar_url, local: false } : null,
@@ -59,7 +59,7 @@ export default function ProfileSetup() {
   };
 
   const letter = (name.match(/\p{L}/u)?.[0] ?? '').toUpperCase();
-  const c = hue(session?.phone ?? 'me');
+  const c = t.ink;
 
   return (
     <Screen footer={<Btn label={editing ? 'Save' : 'Continue'} kind={editing ? 'ink' : 'brand'} big disabled={!ok} loading={busy} onPress={save} />}>

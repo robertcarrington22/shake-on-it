@@ -91,5 +91,5 @@ const st = StyleSheet.create({
   tag: { fontFamily: font.heavy, fontSize: 24, lineHeight: 28, letterSpacing: -0.8, color: '#FFFFFF' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 2.5, borderBottomColor: '#FFFFFF', paddingBottom: 6 },
   cc: { fontFamily: font.black, fontSize: 32, letterSpacing: -1, color: 'rgba(255,255,255,0.6)' },
-  input: { flex: 1, fontFamily: font.black, fontSize: 32, letterSpacing: -1.2, color: '#FFFFFF', height: 52, paddingVertical: 0 },
+  input: { flex: 1, minWidth: 0, fontFamily: font.black, fontSize: 32, letterSpacing: -1.2, color: '#FFFFFF', height: 52, paddingVertical: 0 },
 });

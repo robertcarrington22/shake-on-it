@@ -16,7 +16,7 @@ const light = {
   line: '#DAD7D0',
   brand: '#FF4F17',
   onBrand: '#FFFFFF',
-  live: '#2C38F2',
+  live: '#0E0D0B',
   good: '#0A9A5C',
   bad: '#E5352B',
   wait: '#FFB300',
@@ -33,7 +33,7 @@ const dark: typeof light = {
   line: '#2C2A26',
   brand: '#FF5A24',
   onBrand: '#FFFFFF',
-  live: '#4A55FF',
+  live: '#2C2A26',
   good: '#14B06C',
   bad: '#F2463C',
   wait: '#FFC233',
@@ -88,7 +88,8 @@ export function field(t: Palette, v: BetView): { bg: string; fg: string; sub: st
 }
 
 // Monograms: tinted ground, colored letter. Calmer than a wall of saturated circles.
-const HUES = ['#FF4F17', '#2C38F2', '#0A9A5C', '#B5179E', '#E09A00', '#0093B0', '#6A3FE0', '#E5352B'];
+// Simple palette (Nov 12, 2026): black, white, orange; green/red only for money.
+const HUES = ['#0E0D0B'];
 export function hue(seed: string): string {
   // FNV-1a with a final mix, so numbers that differ by a digit still land on different colors.
   let h = 0x811c9dc5;

@@ -65,13 +65,15 @@ export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, s
         </View>
       ) : (
         <View style={{ gap: 2 }}>
-          <T v="mono" c={sub}>loser owes</T>
+          {/^(the )?loser\b/i.test((stakes || "").trim()) ? null : <T v="mono" c={sub}>loser owes</T>}
           <Text style={[st.stakes, { color: fg }]}>{stakes || '…'}</Text>
         </View>
       )}
-      <T v="mono" c={sub} style={{ marginTop: -10 }}>
-        {settledAt ? `settled ${fmtDate(settledAt).toLowerCase()}` : dueLabel(settleBy, settleLabel).toLowerCase()}
-      </T>
+      {settleLabel === '' && !settledAt ? null : (
+        <T v="mono" c={sub} style={{ marginTop: -10 }}>
+          {settledAt ? `settled ${fmtDate(settledAt).toLowerCase()}` : dueLabel(settleBy, settleLabel).toLowerCase()}
+        </T>
+      )}
 
       {shookAt ? (
         <View style={{ gap: 6 }}>
