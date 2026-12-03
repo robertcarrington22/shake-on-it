@@ -20,8 +20,8 @@ export function status(c: Card): { text: string; tone: 'live' | 'good' | 'muted'
     case 'live': return { text: `${m} vs ${k} · live`, tone: 'live' };
     case 'called': return { text: `${m} vs ${k} · result called`, tone: 'brand' };
     case 'disputed': return { text: `${m} vs ${k} · disputed`, tone: 'brand' };
-    case 'owed': case 'paying': return { text: `${winner} won · waiting on payment`, tone: 'good' };
-    case 'paid': return { text: `${winner} won · paid up`, tone: 'muted' };
+    case 'owed': case 'paying': return { text: `${winner} won · waiting to settle`, tone: 'good' };
+    case 'paid': return { text: `${winner} won · settled`, tone: 'muted' };
     case 'push': return { text: `${m} vs ${k} · push`, tone: 'muted' };
     default: return { text: `${m} vs ${k}`, tone: 'muted' };
   }

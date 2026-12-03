@@ -12,7 +12,7 @@
       "supportsTablet": false,
       "bundleIdentifier": "com.robertcarrington.shakeonit",
       "infoPlist": {
-        "NSMotionUsageDescription": "Shake your phone to accept a bet.",
+        "NSMotionUsageDescription": "Shake your phone to accept a challenge.",
         "ITSAppUsesNonExemptEncryption": false
       }
     },
@@ -54,14 +54,14 @@
       [
         "expo-contacts",
         {
-          "contactsPermission": "Shake On It checks which of your contacts are on the app so you can bet them. Your contacts are never saved."
+          "contactsPermission": "Shake On It checks which of your contacts are on the app so you can challenge them. Your contacts are never saved."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a profile photo friends see on your bets.",
-          "cameraPermission": "Take a profile photo friends see on your bets.",
+          "photosPermission": "Choose a profile photo your friends see.",
+          "cameraPermission": "Take a profile photo your friends see.",
           "microphonePermission": false
         }
       ],

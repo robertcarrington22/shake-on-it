@@ -62,7 +62,7 @@ export default function UserPage() {
         <View style={{ marginTop: 24, gap: 14 }}>
           <Avatar name={name} seed={id} image={p.person.avatar_url} size={96} />
           <T v="hero">{name}</T>
-          <T v="body" c={t.ink2}>You blocked {firstName}. You can’t bet each other or see each other’s trash talk.</T>
+          <T v="body" c={t.ink2}>You blocked {firstName}. You can’t challenge each other or see each other’s trash talk.</T>
         </View>
       </Screen>
     );
@@ -74,7 +74,7 @@ export default function UserPage() {
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Btn label={iFollow ? 'Following' : 'Follow'} kind={iFollow ? 'outline' : 'ink'} style={{ flex: 1 }}
             onPress={async () => { await follow(id, !iFollow); load(); }} />
-          <Btn label={`Bet ${firstName}`} kind="brand" style={{ flex: 1 }}
+          <Btn label={`Challenge ${firstName}`} kind="brand" style={{ flex: 1 }}
             onPress={() => router.push({ pathname: '/new', params: { uid: id, uname: name, uimg: p.person.avatar_url ?? '' } })} />
         </View>
       }
@@ -98,11 +98,11 @@ export default function UserPage() {
       </View>
 
       <View style={{ marginTop: 30 }}>
-        <T v="h1">Public bets</T>
+        <T v="h1">Public</T>
         {p.bets.length ? (
           p.bets.map((c, i) => <FeedRow key={c.id} c={c} first={i === 0} />)
         ) : (
-          <T v="body" c={t.ink2} style={{ marginTop: 10 }}>Nothing public yet. Be the first to bet {firstName}.</T>
+          <T v="body" c={t.ink2} style={{ marginTop: 10 }}>Nothing public yet. Be the first to challenge {firstName}.</T>
         )}
       </View>
     </Screen>

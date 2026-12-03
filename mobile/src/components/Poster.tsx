@@ -35,7 +35,7 @@ export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, s
   const themFirst = first(them.name);
   return (
     <View style={{ gap: 22 }}>
-      {secret ? <SecretTerms terms={terms} fg={fg} sub={sub} /> : <Text style={[st.terms, { color: fg }]}>{terms || 'Write the bet'}</Text>}
+      {secret ? <SecretTerms terms={terms} fg={fg} sub={sub} /> : <Text style={[st.terms, { color: fg }]}>{terms || 'Write the call'}</Text>}
 
       <View style={{ gap: 14 }}>
         <SideLine s={me} label={meLabel === 'You' ? 'you' : first(meLabel)} fg={fg} sub={sub} won={winner === 'me'} lost={winner === 'them'}

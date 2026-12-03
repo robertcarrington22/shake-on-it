@@ -63,6 +63,9 @@ export const font = {
   reg: 'SchibstedGrotesk_400Regular',
   mono: 'SchibstedGrotesk_400Regular',
   monoBold: 'SchibstedGrotesk_500Medium',
+  // The ledger face (Dec 3, 2026): only for figures, dates and ledger headings on Home. Sentences stay in Schibsted.
+  ledger: 'IBMPlexMono_500Medium',
+  ledgerBold: 'IBMPlexMono_600SemiBold',
 };
 
 export const radius = { sm: 10, md: 16, lg: 22, xl: 30, pill: 999 };

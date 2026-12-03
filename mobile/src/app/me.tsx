@@ -87,7 +87,7 @@ export default function Me() {
         {counts?.grip ? <GripCard grip={counts.grip} mine /> : null}
         {counts?.referrals ? (
           <T v="small" c={t.brand} style={{ fontFamily: font.bold }}>
-            {counts.referrals} {counts.referrals === 1 ? 'friend' : 'friends'} joined from your bets.
+            {counts.referrals} {counts.referrals === 1 ? 'friend' : 'friends'} joined through you.
           </T>
         ) : null}
       </View>
@@ -150,9 +150,9 @@ export default function Me() {
         {isAdmin ? (
           <Setting title="Reports" detail="Moderation inbox (admins only)" action="Review" onAction={() => router.push('/moderation')} />
         ) : null}
-        <Setting title="Global board" detail={onGlobal ? 'You show on the Everyone leaderboard once you’ve settled 3 bets' : 'Hidden from the Everyone leaderboard'}
+        <Setting title="Global board" detail={onGlobal ? 'You show on the Everyone leaderboard once you’ve settled 3' : 'Hidden from the Everyone leaderboard'}
           action={onGlobal ? 'Hide me' : 'Show me'} onAction={async () => { const next = !onGlobal; setOnGlobal(next); await api.setGlobalBoard(next).catch(() => setOnGlobal(!next)); }} />
-        <Setting title="Blocked people" detail="They can’t bet you, follow you, or see your trash talk" action="Manage" onAction={() => router.push('/blocked')} />
+        <Setting title="Blocked people" detail="They can’t challenge you, follow you, or see your trash talk" action="Manage" onAction={() => router.push('/blocked')} />
         <Setting title="Privacy policy" detail="What we keep and why" action="Read" onAction={() => Linking.openURL(legalLink('privacy'))} />
         <Setting title="Terms" detail="The rules of the app" action="Read" onAction={() => Linking.openURL(legalLink('terms'))} />
       </View>

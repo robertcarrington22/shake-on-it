@@ -241,7 +241,7 @@ export default function NewBet() {
         <StatusBar style="light" />
         <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: 22, gap: 14, paddingBottom: 28 }}>
           <Text style={st.sentTitle}>Thrown out.</Text>
-          <Text style={st.sentSub}>Everyone in {toGroup.name} just got a ping. {spots === 1 ? 'First to shake takes it.' : `The first ${spots} to shake each get a bet with you.`} It stays open for 24 hours.</Text>
+          <Text style={st.sentSub}>Everyone in {toGroup.name} just got a ping. {spots === 1 ? 'First to shake takes it.' : `The first ${spots} to shake each go one-on-one with you.`} It stays open for 24 hours.</Text>
         </View>
         <View style={{ paddingHorizontal: 20, gap: 10 }}>
           <Btn label="Done" kind="paper" big onPress={() => router.back()} />
@@ -259,7 +259,7 @@ export default function NewBet() {
         <View style={{ flex: 1, justifyContent: 'flex-end', paddingHorizontal: 22, gap: 14, paddingBottom: 28 }}>
           <Text style={st.sentTitle}>Sent.</Text>
           <Text style={st.sentSub}>
-            {who.onApp ? `${them} just got it. You’ll feel it when they shake.` : `${them} isn’t on Shake On It yet. Your text brings them in, and the bet waits for them.`}
+            {who.onApp ? `${them} just got it. You’ll feel it when they shake.` : `${them} isn’t on Shake On It yet. Your text brings them in, and it waits for them.`}
           </Text>
           {!who.onApp ? (
             <View style={[st.quote, { borderColor: 'rgba(255,255,255,0.35)' }]}>
@@ -312,7 +312,7 @@ export default function NewBet() {
                 <T v="mono" c="rgba(255,255,255,0.75)">when we’ll know</T>
                 <T v="bodyStrong" c="#FFFFFF" lines={1}>{(when.rough ?? 'whenever').replace(/^./, (c) => c.toUpperCase())}</T>
               </View>
-              <Press onPress={() => setTiming((x) => !x)} accessibilityLabel="Change when the bet settles">
+              <Press onPress={() => setTiming((x) => !x)} accessibilityLabel="Change when it settles">
                 <T v="bodyStrong" c="#FFFFFF" style={{ textDecorationLine: 'underline' }}>{timing ? 'Done' : 'Change'}</T>
               </Press>
             </View>
@@ -358,7 +358,7 @@ export default function NewBet() {
               <T v="small" c="rgba(255,255,255,0.85)">
                 {spots === 1
                   ? `Anyone in ${toGroup.name}. First to shake takes it.`
-                  : `The first ${spots} people in ${toGroup.name} to shake each get their own bet with you, same stakes.`}
+                  : `The first ${spots} people in ${toGroup.name} to shake each go one-on-one with you, same stakes.`}
                 {' '}Everyone gets a ping, it stays open for 24 hours, and only the group can see it.
               </T>
             </View>
@@ -432,7 +432,7 @@ export default function NewBet() {
 
         {step === 'what' && (
           <>
-            <T v="display">What’s the bet?</T>
+            <T v="display">What’s the call?</T>
             {spread ? (
               <SpreadForm
                 teamA={teamA} teamB={teamB} line={spLine} side={spSide} them={them}
@@ -451,7 +451,7 @@ export default function NewBet() {
               multiline
               maxLength={200}
               style={[st.terms, { color: t.ink }, webNoOutline]}
-              accessibilityLabel="The bet"
+              accessibilityLabel="The call"
             />
             {!customSides ? (
               // The common case: one claim, you're on Yes or No, they get the other. Yes is pre-picked,
@@ -771,8 +771,8 @@ function SpreadForm({ teamA, teamB, line, side, them, setTeamA, setTeamB, setLin
         </View>
         <View style={st.ynFoot}>
           <T v="mono" c={t.ink2}>{them.toLowerCase()} gets {(side === 'a' ? sides.b : sides.a).toLowerCase()}</T>
-          <Press onPress={onOff} accessibilityLabel="Back to a regular bet">
-            <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>Regular bet</T>
+          <Press onPress={onOff} accessibilityLabel="Back to one-on-one">
+            <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>One-on-one</T>
           </Press>
         </View>
         <T v="small" c={t.ink3}>When it’s over, enter the final score and the app works out who covered.</T>
@@ -804,7 +804,7 @@ function Who({ people, rivals, access, selfPhone, onAllow, onPick, groups, onPic
 
   return (
     <>
-      <T v="display">Who are you betting?</T>
+      <T v="display">Who’s it with?</T>
 
       {!noContacts ? (
         <View style={[st.search, { borderBottomColor: t.ink }]}>
@@ -855,7 +855,7 @@ function Who({ people, rivals, access, selfPhone, onAllow, onPick, groups, onPic
         <View style={{ gap: 14 }}>
           <T v="body" c={t.ink2}>
             {access === 'unsupported'
-              ? 'Contacts live in the phone app. Bet people you’ve bet before, or find them from Friends.'
+              ? 'Contacts live in the phone app. Pick people you’ve played before, or find them from Friends.'
               : 'Pick anyone from your contacts. We only use numbers to match friends, and never store your address book.'}
           </T>
           {access !== 'unsupported' ? <Btn label="Sync contacts" kind="brand" onPress={onAllow} /> : null}
@@ -884,7 +884,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 function PersonRow({ p, grip, onPress, first }: { p: Person; grip?: Grip; onPress: () => void; first: boolean }) {
   const t = useTheme();
   return (
-    <Press onPress={onPress} scaleTo={0.99} style={[st.person, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]} accessibilityLabel={`Bet ${p.name}`}>
+    <Press onPress={onPress} scaleTo={0.99} style={[st.person, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]} accessibilityLabel={`Challenge ${p.name}`}>
       <Avatar name={p.name} seed={p.phone} image={p.image} size={44} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <T v="h2" lines={1}>{p.name}</T>

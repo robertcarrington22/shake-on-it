@@ -46,7 +46,7 @@ export default function Welcome() {
       <View style={{ paddingTop: typing ? 8 : 28, gap: typing ? 10 : 14 }}>
         {logo ? <Logo size={logo} /> : null}
         <Text style={[st.mark, typing && st.markSmall]}>{'Shake\non it.'}</Text>
-        <Text style={st.tag}>Friendly bets, on the record.</Text>
+        <Text style={st.tag}>Friendly challenges, on the record.</Text>
       </View>
 
       <View style={{ gap: 10 }}>
@@ -71,7 +71,7 @@ export default function Welcome() {
         </View>
         {err ? <T v="small" c="#FFFFFF" style={{ fontFamily: font.bold }}>{err}</T> : null}
         <T v="small" c="rgba(255,255,255,0.8)">
-          Your number is your account. It’s how friends find you, and how bets find you before you join.
+          Your number is your account. It’s how friends find you, and how challenges find you before you join.
           {api.demo ? ' Demo: any number works, the code is 123456.' : ''}
         </T>
         <T v="small" c="rgba(255,255,255,0.8)">

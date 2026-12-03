@@ -1,50 +1,50 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { asMoney, loserOwes, timeLeft } from '@/lib/bets';
+import { entryDate, ledgerStake, timeLeft } from '@/lib/bets';
+import { FEATURES } from '@/lib/features';
 import { font, useTheme } from '@/lib/theme';
 import type { Card } from '@/lib/types';
-import { Avatar, Press, T } from './ui';
+import { Press } from './ui';
 import { GroupsIcon } from './icons';
+import { ledgerRow } from './BetRow';
 
 /**
- * An open bet someone threw out to one of your groups, from the side you'd take:
- * "you'd risk $30 to win $10". Tap to see it and shake on it.
+ * An open bet someone threw out to one of your groups, as a ledger entry with a "Take it" at the end.
+ * Tap to see it and shake on it.
  */
 export function OpenBetRow({ c, first, showGroup = true }: { c: Card; first?: boolean; showGroup?: boolean }) {
   const t = useTheme();
   const maker = c.maker.name.split(' ')[0];
-  const risk = asMoney(c.taker_stakes ?? c.stakes);
-  const win = asMoney(c.stakes);
-  const money = c.taker_stakes ? `you’d risk ${risk} to win ${win}` : loserOwes(win);
+  // From the taker's side: what you'd owe first, then what they'd owe.
+  const stake = c.taker_stakes ? ledgerStake({ stakes: c.stakes, taker_stakes: c.taker_stakes }, 'taker', maker) : ledgerStake(c);
+  const spots = (c.max_takers ?? 1) > 1 ? `${(c.max_takers ?? 1) - (c.taken_count ?? 0)} of ${c.max_takers} spots left  ·  ` : '';
+  const odds = FEATURES.money && c.odds_line ? `  ·  ${c.odds_line.startsWith('+') ? '-' : '+'}${c.odds_line.slice(1)}` : '';
   return (
     <Press
       onPress={() => router.push({ pathname: '/bet/[id]', params: { id: c.id } })}
-      scaleTo={0.985}
-      style={[st.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}
-      accessibilityLabel={`${maker} threw out a bet: ${c.terms}. ${money}`}
+      scaleTo={0.99}
+      style={[ledgerRow.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}
+      accessibilityLabel={`${maker} threw out a challenge: ${c.terms}. ${stake}`}
     >
-      <Avatar name={c.maker.name} seed={c.maker.id} image={c.maker.avatar_url} size={42} />
-      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-        {showGroup && c.group_name ? (
-          // Which group it's in, at a glance.
-          <View style={[st.tag, { backgroundColor: t.brand + '1A' }]}>
-            <GroupsIcon color={t.brand} size={14} on />
-            <T v="mono" c={t.brand} lines={1} style={{ fontFamily: font.bold }}>{c.group_name}</T>
-          </View>
-        ) : null}
-        <T v="bodyStrong" c={t.brand} lines={1}>{maker} threw out</T>
-        <T v="betSm" lines={3}>{c.terms}</T>
-        <T v="mono" c={t.ink3} lines={1}>
-          {(c.max_takers ?? 1) > 1 ? `${(c.max_takers ?? 1) - (c.taken_count ?? 0)} of ${c.max_takers} spots left · ` : ''}{money.toLowerCase()}{c.odds_line ? ` · ${c.odds_line.startsWith('+') ? '-' : '+'}${c.odds_line.slice(1)}` : ''} · {timeLeft(c.open_until)}
-        </T>
+      <Text style={[ledgerRow.date, { color: t.ink3 }]}>{entryDate(c.created_at)}</Text>
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <View style={st.top}>
+          <Text style={[ledgerRow.status, { color: t.ink2 }]} numberOfLines={1}>{maker} threw out</Text>
+          {showGroup && c.group_name ? (
+            <View style={st.group}>
+              <GroupsIcon color={t.ink3} size={13} />
+              <Text style={[ledgerRow.meta, { color: t.ink3 }]} numberOfLines={1}>{c.group_name}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={[ledgerRow.terms, { color: t.ink }]} numberOfLines={2}>{c.terms}</Text>
+        <Text style={[ledgerRow.meta, { color: t.ink3 }]} numberOfLines={1}>{spots}{stake}{odds}  ·  {timeLeft(c.open_until)}</Text>
       </View>
       {c.i_took ? (
-        <View style={[st.take, { backgroundColor: t.sunk }]}>
-          <T v="bodyStrong" c={t.ink2} style={{ fontFamily: font.heavy }}>You’re in</T>
-        </View>
+        <Text style={[st.take, { color: t.ink3 }]}>You’re in</Text>
       ) : (
-        <View style={[st.take, { backgroundColor: t.brand }]}>
-          <T v="bodyStrong" c="#FFFFFF" style={{ fontFamily: font.heavy }}>Take it</T>
+        <View style={[st.takeBtn, { borderColor: t.ink }]}>
+          <Text style={[st.take, { color: t.ink }]}>Take it</Text>
         </View>
       )}
     </Press>
@@ -52,7 +52,8 @@ export function OpenBetRow({ c, first, showGroup = true }: { c: Card; first?: bo
 }
 
 const st = StyleSheet.create({
-  row: { flexDirection: 'row', gap: 12, paddingVertical: 16, alignItems: 'center' },
-  take: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
-  tag: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, maxWidth: '100%' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  group: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 },
+  takeBtn: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, marginTop: 14 },
+  take: { fontFamily: font.semi, fontSize: 13.5 },
 });

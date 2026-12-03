@@ -30,7 +30,7 @@ export default function Home() {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   const { profile, session } = useSession();
-  const { views, refresh, loading, nameFor } = useData();
+  const { views, refresh, loading } = useData();
   const [tab, setTab] = useState<Tab>('yours');
   const [pulling, setPulling] = useState(false);
   const [feed, setFeed] = useState<Card[] | null>(null);
@@ -101,15 +101,7 @@ export default function Home() {
     const done = views.filter((v) => v.closed).sort(by);
     const debts = views.filter((v) => (v.bet.status === 'owed' || v.bet.status === 'paying') && v.iWon !== null);
     const decided = views.filter((v) => ['owed', 'paying', 'paid'].includes(v.bet.status));
-    // Cash still riding: bets both sides shook that aren't decided yet. A stake that's just an amount
-    // ("$25", or "25" from before the money box) counts; dares and dinners don't.
-    const cash = (s: string) => (/^\s*\$?\s*\d[\d,]*(\.\d+)?\s*$/.test(s) ? Number(s.replace(/[^\d.]/g, '')) || 0 : 0);
-    // Only bets where both sides put up money; if either side owes a thing ("a beer"), the bet is left out entirely.
-    const riding = views.filter((v) => ['live', 'called', 'disputed'].includes(v.bet.status) && cash(v.myStake) > 0 && cash(v.theirStake) > 0);
-    const risk = riding.reduce((n, v) => n + cash(v.myStake), 0);
-    const toWin = riding.reduce((n, v) => n + cash(v.theirStake), 0);
     return {
-      risk, toWin,
       yourMove, live, collect, waiting, done,
       owedToMe: debts.filter((v) => v.iWon), iOwe: debts.filter((v) => v.iWon === false),
       w: decided.filter((v) => v.iWon).length, l: decided.filter((v) => v.iWon === false).length,
@@ -167,7 +159,7 @@ export default function Home() {
           <ScrollView
             key={k}
             style={{ width }}
-            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: ins.bottom + 120, gap: 30 }}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: ins.bottom + 100, gap: 24 }}
             refreshControl={<RefreshControl refreshing={pulling} tintColor={t.brand} onRefresh={onRefresh} />}
             showsVerticalScrollIndicator={false}
           >
@@ -175,28 +167,25 @@ export default function Home() {
               <>
               {push === 'ask' ? (
                 <Press onPress={async () => setPush(await enablePush(true))} scaleTo={0.99} style={[st.nudge, { borderColor: t.line }]}>
-                  <T v="bodyStrong" style={{ flex: 1 }}>Get pinged when someone bets you</T>
+                  <T v="bodyStrong" style={{ flex: 1 }}>Get pinged when a friend challenges you</T>
                   <T v="bodyStrong" c={t.brand}>Turn on</T>
                 </Press>
               ) : null}
                 {empty ? <Empty /> : (
                   <>
-                    <TheTab owed={g.owedToMe} owe={g.iOwe} w={g.w} l={g.l} live={g.live.length} risk={g.risk} toWin={g.toWin} nameFor={nameFor} />
-                    <Section title="Your move" accent={t.brand} items={g.yourMove} />
+                    <Balance w={g.w} l={g.l} live={g.live.length} owed={g.owedToMe.length} owe={g.iOwe.length} />
+                    <Section title="Your move" items={g.yourMove} />
                     {grabs.length || picks.length ? (
                       <View>
-                        <View style={st.grabsHead}>
-                          <T v="h1" c={t.brand}>Up for grabs</T>
-                          <T v="mono" c={t.ink3}>first to shake takes it</T>
-                        </View>
+                        <LedgerHead title="Up for grabs" note="first to shake takes it" />
                         {grabs.map((c, i) => <OpenBetRow key={c.id} c={c} first={i === 0} />)}
                         {picks.map((p, i) => <PoolRow key={p.id} p={p} first={!grabs.length && i === 0} />)}
                       </View>
                     ) : null}
-                    <Section title="Collect" items={g.collect} />
+                    <Section title="Owed to you" items={g.collect} />
                     <Section title="Live" items={g.live} />
                     <Section title="Waiting on them" items={g.waiting} />
-                    <Section title="Done" items={g.done} />
+                    <Section title="Settled" items={g.done} />
                   </>
                 )}
               </>
@@ -213,7 +202,7 @@ export default function Home() {
             ) : feed.length === 0 ? (
               <View style={{ gap: 14, paddingTop: 20 }}>
                 <T v="display">Nothing to watch yet.</T>
-                <T v="body" c={t.ink2}>Follow friends to see their public bets here. Watch the big ones and you’ll hear the second they’re settled.</T>
+                <T v="body" c={t.ink2}>Follow friends to see what they’ve shaken on in public. Watch the big ones and you’ll hear the second they’re settled.</T>
                 <Btn label="Find friends" kind="ink" onPress={() => router.push('/friends')} style={{ alignSelf: 'flex-start' }} />
               </View>
             ) : (
@@ -232,9 +221,9 @@ export default function Home() {
       </GestureDetector>
 
       <View style={[st.fabWrap, { bottom: ins.bottom + 14 }]} pointerEvents="box-none">
-        <Press onPress={() => router.push('/new')} style={[st.fab, { backgroundColor: t.brand }]} accessibilityLabel="Make a bet">
+        <Press onPress={() => router.push('/new')} style={[st.fab, { backgroundColor: t.brand }]} accessibilityLabel="New">
+          <Text style={st.fabText}>New</Text>
           <Plus color="#FFFFFF" />
-          <Text style={st.fabText}>Make a bet</Text>
         </Press>
       </View>
     </View>
@@ -271,7 +260,7 @@ function GroupsPage({ groups, grabs, invites, onAnswer }: {
       </Press>
       {groups.length === 0 ? (
         <View style={{ gap: 10 }}>
-          <T v="body" c={t.ink2}>Make a group for the people you always bet with. Bets in a group are only for the group, and you can throw a bet out to everyone: first to shake takes it.</T>
+          <T v="body" c={t.ink2}>Make a group for the people you always go back and forth with. What’s in a group stays in the group, and you can throw a challenge out to everyone: first to shake takes it.</T>
         </View>
       ) : (
         <View>
@@ -295,55 +284,43 @@ function GroupsPage({ groups, grabs, invites, onAnswer }: {
   );
 }
 
-/** "$20." stays tight; a typed stake gets a colon so the sentence still reads. */
-const owedBit = (s: string) => {
-  const t = s.trim().replace(/\.$/, '');
-  if (t.startsWith('$')) return ` ${t}.`;
-  const buys = t.match(/^(?:the )?loser (?:buys|owes) (.+)$/i); // "loser buys the next round" -> "owes you the next round."
-  if (buys) return ` ${buys[1]}.`;
-  // "loser cooks dinner" -> "You owe Priya. Loser cooks dinner." (a colon would read "you owe: loser cooks").
-  if (/^(?:the )?loser\s/i.test(t)) return `. ${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
-  return `: ${t.charAt(0).toLowerCase()}${t.slice(1)}.`;
-};
-
-const usd = (n: number) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
-
-/** The tab, said out loud: who owes whom, in one or two sentences. */
-function TheTab({ owed, owe, w, l, live, risk, toWin, nameFor }: {
-  owed: BetView[]; owe: BetView[]; w: number; l: number; live: number; risk: number; toWin: number; nameFor: (p: string, id?: string | null) => string;
-}) {
+/** The top of the ledger: your record and where things stand, as figures. */
+function Balance({ w, l, live, owed, owe }: { w: number; l: number; live: number; owed: number; owe: number }) {
   const t = useTheme();
-  const lines = [
-    ...owed.map((v) => ({ v, el: <><Text style={{ color: t.ink }}>{nameFor(v.theirPhone, v.theirId).split(' ')[0]} owes you</Text><Text style={{ color: t.good }}>{owedBit(v.owedNow)}</Text></> })),
-    ...owe.map((v) => ({ v, el: <><Text style={{ color: t.ink }}>You owe {nameFor(v.theirPhone, v.theirId).split(' ')[0]}</Text><Text style={{ color: t.bad }}>{owedBit(v.owedNow)}</Text></> })),
+  const cols: [string, string, string?][] = [
+    ['record', `${w}–${l}`],
+    ['live', String(live)],
+    ['owed you', String(owed), owed ? t.good : undefined],
+    ['you owe', String(owe), owe ? t.bad : undefined],
   ];
-  const shown = lines.slice(0, 3);
   return (
-    <View style={{ gap: 12 }}>
-      {shown.length ? (
-        shown.map(({ v, el }) => (
-          <Press key={v.bet.id} scaleTo={0.99} onPress={() => router.push({ pathname: '/bet/[id]', params: { id: v.bet.id } })}>
-            <Text style={st.tabLine}>{el}</Text>
-          </Press>
-        ))
-      ) : null /* nothing owed: no headline, just the stats line */}
-      <T v="mono" c={t.ink3}>
-        {lines.length > 3 ? `+${lines.length - 3} more  ·  ` : ''}{w}–{l}  ·  {live} live
-        {FEATURES.money && risk > 0 ? `  ·  ${usd(risk)} to win ${usd(toWin)}` : ''}
-      </T>
+    <View style={[st.balance, { borderTopColor: t.ink, borderBottomColor: t.line }]}>
+      {cols.map(([label, n, c], i) => (
+        <View key={label} style={[st.balCol, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: t.line, paddingLeft: 12 }]}>
+          <Text style={[st.balNum, { color: c ?? t.ink }]}>{n}</Text>
+          <Text style={[st.balLabel, { color: t.ink3 }]}>{label}</Text>
+        </View>
+      ))}
     </View>
   );
 }
 
-function Section({ title, items, accent }: { title: string; items: BetView[]; accent?: string }) {
+/** A ledger heading: small caps-style label and a count, over a rule. */
+function LedgerHead({ title, note }: { title: string; note?: string }) {
   const t = useTheme();
+  return (
+    <View style={[st.secHead, { borderBottomColor: t.ink }]}>
+      <Text style={[st.secTitle, { color: t.ink }]}>{title.toUpperCase()}</Text>
+      {note ? <Text style={[st.secNote, { color: t.ink3 }]}>{note}</Text> : null}
+    </View>
+  );
+}
+
+function Section({ title, items }: { title: string; items: BetView[] }) {
   if (!items.length) return null;
   return (
     <View>
-      <View style={st.secHead}>
-        <T v="h1" c={accent ?? t.ink}>{title}</T>
-        <T v="mono" c={accent ?? t.ink3}>{items.length}</T>
-      </View>
+      <LedgerHead title={title} note={String(items.length)} />
       {items.map((v, i) => <BetRow key={v.bet.id} v={v} first={i === 0} />)}
     </View>
   );
@@ -353,10 +330,10 @@ function Empty() {
   const t = useTheme();
   return (
     <View style={{ gap: 18, paddingTop: 24 }}>
-      <Text style={[st.big, { color: t.ink }]}>Wanna bet?</Text>
+      <Text style={[st.big, { color: t.ink }]}>Nothing on the books.</Text>
       <T v="body" c={t.ink2}>
-        Next time someone says it, put it on the record. Pick a friend, write the bet, set what it costs.
-        They shake their phone to accept, and it sits on both your tabs until it’s paid.
+        Next time a friend says “no way,” put it on the record. Write it down and say what the loser owes.
+        They shake their phone to accept, and it stays on both your ledgers until it’s settled.
       </T>
     </View>
   );
@@ -365,7 +342,6 @@ function Empty() {
 const st = StyleSheet.create({
   groupGrabs: { borderLeftWidth: 3, paddingLeft: 12, marginBottom: 8 },
   invite: { borderWidth: 2, borderRadius: radius.md, padding: 16, gap: 4 },
-  grabsHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   groupsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   bar: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 10 },
   tabs: { flexDirection: 'row', gap: 20, alignItems: 'center' },
@@ -375,11 +351,16 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 14 },
-  tabLine: { fontFamily: font.black, fontSize: 28, lineHeight: 33, letterSpacing: -0.52 },
-  secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 2 },
+  secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', borderBottomWidth: 1.5, paddingBottom: 6 },
+  secTitle: { fontFamily: font.ledgerBold, fontSize: 12, letterSpacing: 1.1 },
+  secNote: { fontFamily: font.ledger, fontSize: 11.5, letterSpacing: 0.2 },
+  balance: { flexDirection: 'row', borderTopWidth: 2, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
+  balCol: { flex: 1, gap: 1 },
+  balNum: { fontFamily: font.ledgerBold, fontSize: 20, lineHeight: 24, fontVariant: ['tabular-nums'] },
+  balLabel: { fontFamily: font.ledger, fontSize: 10.5, letterSpacing: 0.3 },
   fabWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  fab: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 60, paddingHorizontal: 28, borderRadius: radius.pill,
+  fab: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 24, borderRadius: radius.pill,
     shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
-  fabText: { fontFamily: font.heavy, fontSize: 18, color: '#FFFFFF', letterSpacing: -0.14 },
+  fabText: { fontFamily: font.heavy, fontSize: 17, color: '#FFFFFF', letterSpacing: -0.14 },
   big: { fontFamily: font.black, fontSize: 52, lineHeight: 56, letterSpacing: -1.22 },
 });

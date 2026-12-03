@@ -36,7 +36,7 @@ export default function Friends() {
   const granted = access === 'granted' || access === 'limited';
   const me = (profile?.name ?? '').split(' ')[0] || 'I';
   const link = appLink();
-  const joinMsg = `${me} wants to bet you on Shake On It. Friendly bets, on the record. ${link ?? 'Get the app and sign up with this number.'}`;
+  const joinMsg = `${me} wants to settle something with you on Shake On It. Friendly challenges, on the record. ${link ?? 'Get the app and sign up with this number.'}`;
 
   return (
     <Screen>
@@ -99,7 +99,7 @@ export default function Friends() {
           {invite.length ? (
             <View style={{ marginTop: 26 }}>
               <T v="h1">Invite</T>
-              <T v="small" c={t.ink2}>Or skip the invite: bet them, and the bet itself brings them in.</T>
+              <T v="small" c={t.ink2}>Or skip the invite: challenge them, and that brings them in.</T>
               {invite.map((p, i) => (
                 <Row key={p.phone} first={i === 0} name={p.name} seed={p.phone} image={p.image}
                   action="Invite" onAction={() => sendInvite(p.phone, joinMsg, 'sms')} />

@@ -62,6 +62,23 @@ export function stakesLine(b: Stakes, mine?: 'maker' | 'taker'): string {
   return `risk ${risk} to win ${win}`;
 }
 
+/**
+ * The stake as a ledger entry: exactly as it was typed ("Dinner at Peter Luger", "Loser cooks dinner"),
+ * or both sides when they differ ("You: Brunch · Jake: Wings").
+ */
+export function ledgerStake(b: Stakes, mine?: 'maker' | 'taker', them?: string): string {
+  const cap = (s: string) => s.trim().replace(/^./, (c) => c.toUpperCase());
+  if (!b.taker_stakes || !mine) return cap(asMoney(b.stakes));
+  return `You: ${cap(stakeOf(b, mine))} · ${them ?? 'Them'}: ${cap(stakeOf(b, mine === 'maker' ? 'taker' : 'maker'))}`;
+}
+
+/** "DEC 03": the date column of a ledger row. */
+export function entryDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()} ${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function today() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -95,7 +112,7 @@ export function view(bet: Bet, myId: string, theirName: string, theirKey: string
       }
       // Not on the app yet: they accept or pass from the invite link (or after they join).
       if (iMade) { label = 'Waiting'; tone = 'wait'; line = bet.taker_id ? `Waiting on ${them} to shake` : `Waiting on ${them} to answer`; }
-      else { label = 'Your move'; tone = 'brand'; line = `${them} wants to bet you`; needsMe = true; }
+      else { label = 'Your move'; tone = 'brand'; line = `${them} challenged you`; needsMe = true; }
       break;
     case 'live':
       label = overdue ? 'Call it' : 'Live'; tone = overdue ? 'brand' : 'live';
@@ -117,11 +134,11 @@ export function view(bet: Bet, myId: string, theirName: string, theirKey: string
       else { label = 'You owe'; tone = 'bad'; line = `You owe ${them}`; needsMe = true; }
       break;
     case 'paying':
-      if (iWon) { label = 'Confirm'; tone = 'brand'; line = `${them} says they paid`; needsMe = true; }
-      else { label = 'Sent'; tone = 'wait'; line = `Waiting on ${them} to confirm`; }
+      if (iWon) { label = 'Confirm'; tone = 'brand'; line = `${them} says they came through`; needsMe = true; }
+      else { label = 'Done'; tone = 'wait'; line = `Waiting on ${them} to confirm`; }
       break;
     case 'paid':
-      label = 'Paid'; tone = 'muted'; line = iWon ? `${them} paid up` : `You paid up`;
+      label = 'Settled'; tone = 'muted'; line = iWon ? `${them} came through` : `You came through`;
       break;
     case 'push':
       label = 'Push'; tone = 'muted'; line = 'Nobody owes anybody';

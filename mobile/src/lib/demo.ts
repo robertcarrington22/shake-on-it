@@ -188,7 +188,7 @@ function seed() {
 
   // ---- yours ----
   add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: ME.phone, taker_id: 'me', taker_name: 'You',
-    terms: 'Knicks win 50 games this season', maker_call: 'Over 50 wins', taker_call: '49 or fewer',
+    terms: 'Knicks win 50 games this season', maker_call: '50 or more', taker_call: '49 or fewer',
     stakes: 'Dinner at Peter Luger', stakes_kind: 'meal', settle_by: day(190), created_at: iso(0, 2), updated_at: iso(0, 2) }),
     [[jake.id, 'offered', null, iso(0, 2)]]);
 
@@ -300,7 +300,7 @@ function seed() {
   pendingInvites = [{ group_id: golf.id, invited_by: marcus.id }];
   groups = [uva, fantasy, golf];
   // Up for grabs right now: Jake threw one out to the UVA group.
-  add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: '', taker_name: 'Open bet', taker_phone_entered: false,
+  add(base({ maker_id: jake.id, maker_phone: jake.phone, taker_phone: '', taker_name: 'Open challenge', taker_phone_entered: false,
     terms: 'Duke beats UNC on Saturday', maker_call: 'Duke wins', taker_call: 'UNC wins',
     stakes: 'Loser buys wings', stakes_kind: 'meal', visibility: 'group', group_id: uva.id,
     open: true, open_until: new Date(now + 17 * 36e5).toISOString(), created_at: iso(0, 7), updated_at: iso(0, 7) }),
@@ -334,7 +334,7 @@ function seed() {
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 function find(id: string) {
   const b = bets.find((x) => x.id === id);
-  if (!b || !isParty(b)) throw new Error('Bet not found');
+  if (!b || !isParty(b)) throw new Error('Not found');
   return b;
 }
 function patch(b: Bet, p: Partial<Bet>) {
@@ -394,7 +394,7 @@ export const demoApi: Api = {
         bets.push(b);
         log(b.id, m.id, 'offered');
         emit();
-        localPush('Marcus wants to bet you', `“${b.terms}” · Loser owes ${b.stakes}`, b.id);
+        localPush('Marcus challenged you', `“${b.terms}” · Loser owes ${b.stakes}`, b.id);
       }, 25000);
     }
     authListeners.forEach((l) => l(session));
@@ -465,7 +465,7 @@ export const demoApi: Api = {
   async respond(id, accept) {
     await wait(300);
     const b = find(id);
-    if (b.status !== 'offered') throw new Error('This bet was already answered');
+    if (b.status !== 'offered') throw new Error('This was already answered');
     log(id, 'me', accept ? 'shook' : 'declined');
     return patch(b, { status: accept ? 'live' : 'declined', taker_id: 'me', accepted_at: accept ? new Date().toISOString() : null });
   },
@@ -476,7 +476,7 @@ export const demoApi: Api = {
   },
   async callScore(id, a, b) {
     const bet = find(id);
-    if (!bet.spread) throw new Error('This bet doesn’t have a spread');
+    if (!bet.spread) throw new Error('This doesn’t have a spread');
     const res = await demoApi.callResult(id, spreadOutcome(bet.spread, a, b));
     return patch(find(id), { spread: { ...bet.spread, final: [a, b] } }) ?? res;
   },
@@ -527,7 +527,7 @@ export const demoApi: Api = {
   },
   async setVisibility(id, v) {
     const b = find(id);
-    if (v === 'public' && !(b.maker_id === 'me' && b.status === 'offered')) throw new Error('Only the person who made the bet can make it public, before it’s answered');
+    if (v === 'public' && !(b.maker_id === 'me' && b.status === 'offered')) throw new Error('Only the person who made it can make it public, before it’s answered');
     return patch(b, { visibility: v });
   },
 
@@ -746,7 +746,7 @@ export const demoApi: Api = {
     const g = groupOf(n.groupId);
     if (!g || !g.members.has('me')) throw new Error('Group not found');
     const b = base({
-      maker_id: 'me', maker_phone: ME.phone, taker_phone: '', taker_name: 'Open bet', taker_phone_entered: false,
+      maker_id: 'me', maker_phone: ME.phone, taker_phone: '', taker_name: 'Open challenge', taker_phone_entered: false,
       terms: n.terms.trim(), maker_call: n.makerCall.trim(), taker_call: n.takerCall.trim(), stakes: n.stakes.trim(),
       taker_stakes: n.takerStakes?.trim() || null, stakes_kind: n.stakesKind, settle_by: n.settleBy, settle_label: n.settleLabel,
       odds_line: n.oddsLine ?? null, spread: n.spread ?? null, settle_at: n.settleAt ?? null, visibility: 'group', group_id: g.id, open: true, open_until: new Date(Date.now() + 864e5).toISOString(),
@@ -762,14 +762,14 @@ export const demoApi: Api = {
       Object.assign(b, { taker_id: taker.id, taker_phone: taker.phone, taker_name: taker.name, status: 'live', accepted_at: new Date().toISOString(), updated_at: new Date().toISOString() });
       log(b.id, taker.id, 'shook');
       emit();
-      localPush(`${first(taker)} took your bet`, `“${b.terms}”. It’s on.`, b.id);
+      localPush(`${first(taker)} took your challenge`, `“${b.terms}”. It’s on.`, b.id);
     }, 6000);
     return safe(b);
   },
   async takeOpenBet(id) {
     const b = bets.find((x) => x.id === id);
-    if (!b || !b.open || !inGroup(b.group_id)) throw new Error('Bet not found');
-    if (b.maker_id === 'me') throw new Error('You can’t take your own bet');
+    if (!b || !b.open || !inGroup(b.group_id)) throw new Error('Not found');
+    if (b.maker_id === 'me') throw new Error('You can’t take your own challenge');
     if (iTook(b)) throw new Error('You already took this one');
     if (b.taker_id && (b.max_takers ?? 1) === 1) throw new Error(`${first(profileOf(b.taker_id)!)} got there first`);
     if (!isUpForGrabs(b)) throw new Error('This one isn’t open anymore');

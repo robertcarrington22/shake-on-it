@@ -120,20 +120,20 @@ export default function GroupPage() {
       }] : []),
       {
         text: 'Leave group', destructive: true, run: async () => {
-          if (await confirm(`Leave ${g.name}?`, owner ? 'The longest-standing member becomes the owner. Your open bets here come down.' : 'Your open bets here come down.', 'Leave'))
+          if (await confirm(`Leave ${g.name}?`, owner ? 'The longest-standing member becomes the owner. Your open challenges here come down.' : 'Your open challenges here come down.', 'Leave'))
             await act(() => api.leaveGroup(g.id), () => router.back());
         },
       },
       ...(owner ? [{
         text: 'Delete group', destructive: true, run: async () => {
-          if (await confirm(`Delete ${g.name}?`, 'Open bets come down, and the group’s bets become private between the two people in each.', 'Delete'))
+          if (await confirm(`Delete ${g.name}?`, 'Open challenges come down, and the rest become private between the two people in each.', 'Delete'))
             await act(() => api.deleteGroup(g.id), () => router.back());
         },
       }] : []),
     ]);
 
   const removeMember = async (m: { id: string; name: string }) => {
-    if (await confirm(`Remove ${m.name.split(' ')[0]}?`, `They’ll leave ${g.name}. Their open bets here come down.`, 'Remove'))
+    if (await confirm(`Remove ${m.name.split(' ')[0]}?`, `They’ll leave ${g.name}. Their open challenges here come down.`, 'Remove'))
       await act(() => api.removeFromGroup(g.id, m.id));
   };
 
@@ -180,7 +180,7 @@ export default function GroupPage() {
       </View>
     ) : section === 'action' ? (
       <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Btn label="Throw out a bet" kind="brand" style={{ flex: 1 }}
+        <Btn label="Throw one out" kind="brand" style={{ flex: 1 }}
           onPress={() => router.push({ pathname: '/new', params: { group: g.id, gname: g.name } })} />
         {FEATURES.pools ? (
           <Btn label="Everyone picks" kind="ink" style={{ flex: 1 }}
@@ -238,7 +238,7 @@ export default function GroupPage() {
                       <T v="h2" c={b.net === 0 ? t.ink : theyOwe ? t.good : t.bad} lines={1}>
                         {b.net === 0 ? `You and ${fname}` : theyOwe ? `${fname} owes you ${usd(b.net)}` : `You owe ${fname} ${usd(b.net)}`}
                       </T>
-                      {b.things ? <T v="mono" c={t.ink3}>+ {b.things} non-cash {b.things === 1 ? 'bet' : 'bets'} to settle</T> : null}
+                      {b.things ? <T v="mono" c={t.ink3}>+ {b.things} {b.things === 1 ? 'thing' : 'things'} to settle</T> : null}
                     </View>
                     {b.net < 0 && b.venmo ? (
                       <Btn label="Venmo" kind="ink" onPress={() => openVenmo({ handle: b.venmo!, amount: -b.net, note: `Shake On It: settling up in ${g.name}` })} />
@@ -251,7 +251,7 @@ export default function GroupPage() {
 
           {/* Sections only show when there's something in them. */}
           {!g.open.length && !g.bets.length && !(FEATURES.pools && pools.length) ? (
-            <T v="body" c={t.ink2} style={{ marginTop: 22 }}>Nothing going on yet. Throw out a bet and everyone in here gets a ping.</T>
+            <T v="body" c={t.ink2} style={{ marginTop: 22 }}>Nothing going on yet. Throw one out and everyone in here gets a ping.</T>
           ) : null}
 
           {g.open.length ? (
@@ -278,7 +278,7 @@ export default function GroupPage() {
 
           {g.bets.length ? (
             <View style={{ marginTop: 28 }}>
-              <T v="h1">Bets</T>
+              <T v="h1">Challenges</T>
               {g.bets.map((c, i) => <FeedRow key={c.id} c={c} first={i === 0} />)}
             </View>
           ) : null}

@@ -94,7 +94,7 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
     <View style={{ gap: 22 }}>
       {scopeSwitch}
       <View style={{ gap: 8 }}>
-        {/* Only a headline when you're on the board; no "win a bet to get on it" nag. */}
+        {/* Only a headline when you're on the board; no "win one to get on it" nag. */}
         {myRank ? (
           <Text style={[st.headline, { color: t.ink }]}>
             You’re <Text style={{ color: t.brand }}>#{myRank}</Text> of {ranked.length}{global ? ' on Shake On It' : ''}.
@@ -130,7 +130,7 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
       {!rows ? (
         <T v="mono" c={t.ink3}>loading…</T>
       ) : ranked.length === 0 ? (
-        <T v="body" c={t.ink2}>{global ? 'Nobody’s on the global board yet. Settle 3 bets and you could be first.' : 'Nobody’s on this board yet. Settle a bet and you could be first.'}</T>
+        <T v="body" c={t.ink2}>{global ? 'Nobody’s on the global board yet. Settle 3 and you could be first.' : 'Nobody’s on this board yet. Settle one and you could be first.'}</T>
       ) : (
         <View>
           {ranked.map((r, i) => (
@@ -154,7 +154,7 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
         </View>
       )}
       {global ? (
-        <T v="small" c={t.ink3}>Everyone with 3+ settled bets. Only wins count, 5 max against any one person. Hide yourself in Settings.</T>
+        <T v="small" c={t.ink3}>Everyone with 3+ settled. Only wins count, 5 max against any one person. Hide yourself in Settings.</T>
       ) : null}
     </View>
   );

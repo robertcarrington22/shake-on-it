@@ -20,7 +20,7 @@ export default function Blocked() {
       <NavButton />
       <View style={{ marginTop: 28, gap: 10 }}>
         <T v="display">Blocked</T>
-        <T v="body" c={t.ink2}>People you block can’t bet you, follow you, or see your trash talk, and you won’t see theirs.</T>
+        <T v="body" c={t.ink2}>People you block can’t challenge you, follow you, or see your trash talk, and you won’t see theirs.</T>
       </View>
       <View style={{ marginTop: 18 }}>
         {people === null ? (

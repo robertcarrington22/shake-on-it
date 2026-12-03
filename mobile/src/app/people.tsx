@@ -60,9 +60,9 @@ export default function People() {
         }
       >
         <View style={{ gap: 14 }}>
-          <T v="hero" c="#FFFFFF">Know the second someone bets you.</T>
+          <T v="hero" c="#FFFFFF">Know the second a friend challenges you.</T>
           <T v="body" c="rgba(255,255,255,0.85)">
-            Challenges, shakes, results to confirm, and who still owes you. Only bet stuff, never marketing.
+            Challenges, shakes, results to confirm, and who still owes you. Only app stuff, never marketing.
           </T>
         </View>
       </Screen>
@@ -88,8 +88,8 @@ export default function People() {
           <T v="display">{found.length === 1 ? 'friend is already here.' : 'friends are already here.'}</T>
           <T v="body" c={t.ink2}>
             {found.length
-              ? 'Follow them to see their public bets, watch the big ones, and talk trash.'
-              : 'Nobody yet. Bet anyone in your contacts and they’ll get a text to join.'}
+              ? 'Follow them to see what they shake on in public, watch the big ones, and talk trash.'
+              : 'Nobody yet. Challenge anyone in your contacts and they’ll get a text to join.'}
           </T>
         </View>
         <View style={{ marginTop: 22 }}>
@@ -126,12 +126,12 @@ export default function People() {
       <View style={{ marginTop: 40, gap: 26 }}>
         <T v="hero">Find your people.</T>
         <View style={{ gap: 18 }}>
-          <Line n="1" text="We match your contacts against Shake On It so you can bet anyone in two taps." />
+          <Line n="1" text="We match your contacts against Shake On It so you can challenge anyone in two taps." />
           <Line n="2" text="Friends who aren’t here yet get a text with your bet. It waits for them." />
           <Line n="3" text="Numbers are only used to match. Your address book is never stored." />
         </View>
         {denied ? (
-          <T v="small" c={t.bad}>Contacts are off. You can still bet anyone by typing their number, or turn contacts on in Settings.</T>
+          <T v="small" c={t.bad}>Contacts are off. You can still challenge anyone by typing their number, or turn contacts on in Settings.</T>
         ) : null}
       </View>
     </Screen>

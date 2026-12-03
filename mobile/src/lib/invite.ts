@@ -25,8 +25,8 @@ export function inviteText(b: Pick<Bet, 'invite_code'>, fromName: string): strin
   const me = fromName.split(' ')[0] || 'A friend';
   const link = inviteLink(b.invite_code);
   return link
-    ? `${me} has a bet for you on Shake On It. See it, then shake on it or pass: ${link}`
-    : `${me} has a bet for you on Shake On It. Get the app and sign up with this number to see it.`;
+    ? `${me} challenged you on Shake On It. See it, then shake on it or pass: ${link}`
+    : `${me} challenged you on Shake On It. Get the app and sign up with this number to see it.`;
 }
 
 /** Text it straight to their number when we can; otherwise hand it to the share sheet (iMessage, WhatsApp, DMs…). */

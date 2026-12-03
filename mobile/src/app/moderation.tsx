@@ -8,7 +8,7 @@ import type { ModReport } from '@/lib/types';
 import { NavButton, Screen } from '@/components/Screen';
 import { Avatar, Btn, T } from '@/components/ui';
 
-const KIND = { comment: 'Trash talk', message: 'Group chat', bet: 'Bet', user: 'Profile' } as const;
+const KIND = { comment: 'Trash talk', message: 'Group chat', bet: 'Challenge', user: 'Profile' } as const;
 
 function confirm(title: string, message: string, action: string): Promise<boolean> {
   if (Platform.OS === 'web') return Promise.resolve(window.confirm(`${title} ${message}`));

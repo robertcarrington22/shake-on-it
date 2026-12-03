@@ -68,7 +68,7 @@ export default function ProfileSetup() {
       <View style={{ marginTop: editing ? 18 : 40, gap: 30 }}>
         <View style={{ gap: 8 }}>
           <T v="display">{editing ? 'Edit profile' : 'Put a face to the name'}</T>
-          <T v="body" c={t.ink2}>This is what friends see on every bet you make, take, and win.</T>
+          <T v="body" c={t.ink2}>This is what friends see on everything you shake on.</T>
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
@@ -83,7 +83,7 @@ export default function ProfileSetup() {
           </Press>
           <View style={{ flex: 1, gap: 6 }}>
             <T v="bodyStrong">{photo ? 'Looking good.' : 'Add a photo'}</T>
-            <T v="small" c={t.ink2}>{photo ? 'Tap it to change.' : 'Bets hit different with a face on them.'}</T>
+            <T v="small" c={t.ink2}>{photo ? 'Tap it to change.' : 'Friends know it’s you at a glance.'}</T>
           </View>
         </View>
 
@@ -118,7 +118,7 @@ export default function ProfileSetup() {
             autoCorrect={false}
             maxLength={31}
           />
-          <T v="small" c={t.ink2}>When you win, friends can pay you in one tap. Only people you bet with see it.</T>
+          <T v="small" c={t.ink2}>When you win, friends can pay you in one tap. Only people you play with see it.</T>
         </View> : null}
         {err ? <T v="small" c={t.bad}>{err}</T> : null}
       </View>

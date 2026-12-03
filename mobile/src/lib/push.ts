@@ -26,7 +26,7 @@ export const useNotificationTap: () => Notifications.NotificationResponse | null
 async function ensureChannel() {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('bets', {
-      name: 'Bets',
+      name: 'Challenges',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 120, 80, 120],
       lightColor: '#0E0D0B',

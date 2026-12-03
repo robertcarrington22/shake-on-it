@@ -87,7 +87,7 @@ export default function BetPage() {
     return (
       <Screen>
         <NavButton />
-        <T v="display" style={{ marginTop: 30 }}>This bet isn’t here</T>
+        <T v="display" style={{ marginTop: 30 }}>This isn’t here</T>
         <T v="body" c={t.ink2} style={{ marginTop: 8 }}>It’s private, it was pulled, or it was made with a different number.</T>
       </Screen>
     );
@@ -287,15 +287,15 @@ export default function BetPage() {
         ) : null}
 
         {v && bet && (bet.visibility === 'public' || (bet.status === 'offered' && v.iMade)) ? (
-          <Press haptic onPress={() => run('vis', () => api.setVisibility(bet.id, bet.visibility === 'public' ? 'private' : 'public'))} style={{ marginTop: 26 }} accessibilityLabel="Change who can see this bet">
+          <Press haptic onPress={() => run('vis', () => api.setVisibility(bet.id, bet.visibility === 'public' ? 'private' : 'public'))} style={{ marginTop: 26 }} accessibilityLabel="Change who can see this">
             <T v="small" c={sub} style={{ textDecorationLine: 'underline' }}>
-              {bet.visibility === 'public' ? 'Make this bet private' : 'Make this bet public'}
+              {bet.visibility === 'public' ? 'Make this private' : 'Make this public'}
             </T>
           </Press>
         ) : null}
         {!party && c ? (
-          <Press haptic onPress={() => reportBet(c.id)} style={{ marginTop: 26 }} accessibilityLabel="Report this bet">
-            <T v="small" c={sub} style={{ textDecorationLine: 'underline' }}>Report this bet</T>
+          <Press haptic onPress={() => reportBet(c.id)} style={{ marginTop: 26 }} accessibilityLabel="Report this">
+            <T v="small" c={sub} style={{ textDecorationLine: 'underline' }}>Report this</T>
           </Press>
         ) : null}
       </Screen>
@@ -316,7 +316,7 @@ export default function BetPage() {
           />
           <T v="small" c={sub} center>
             {(c.max_takers ?? 1) > 1
-              ? `${spotsLeft} of ${c.max_takers} spots left. Each taker gets their own bet with ${maker}.`
+              ? `${spotsLeft} of ${c.max_takers} spots left. Each taker goes one-on-one with ${maker}.`
               : `First to shake takes it. Everyone else in ${c.group_name ?? 'the group'} misses out.`}
           </T>
           {err ? <T v="small" c={fg} center style={{ fontFamily: font.bold }}>{err}</T> : null}
@@ -326,7 +326,7 @@ export default function BetPage() {
     if (!c || c.visibility === 'private') return null;
     return (
       <Btn
-        label={c.i_watch ? 'Watching' : 'Watch this bet'}
+        label={c.i_watch ? 'Watching' : 'Watch this'}
         kind={onColor ? (c.i_watch ? 'glass' : 'paper') : c.i_watch ? 'outline' : 'ink'}
         loading={busy === 'watch'}
         onPress={() => run('watch', () => api.setWatch(c.id, !c.i_watch))}
@@ -368,7 +368,7 @@ export default function BetPage() {
         <>
           <T v="small" c={sub} center>
             {(bet.max_takers ?? 1) > 1
-              ? `${bet.taken_count ?? 0} of ${bet.max_takers} spots taken · ${timeLeft(bet.open_until)}. Each taker gets their own bet with you.`
+              ? `${bet.taken_count ?? 0} of ${bet.max_takers} spots taken · ${timeLeft(bet.open_until)}. Each taker goes one-on-one with you.`
               : `Everyone in ${them} got a ping. First to shake takes it · ${timeLeft(bet.open_until)}.`}
           </T>
           <Btn label="Take it down" kind="ghost" color={sub} onPress={() => setPulling(true)} />
@@ -379,14 +379,14 @@ export default function BetPage() {
     if (s === 'offered' && v.iMade) {
       return pulling ? (
         <>
-          <T v="h2" c={fg} center>Pull this bet? {first} won’t be able to shake on it.</T>
+          <T v="h2" c={fg} center>Pull this? {first} won’t be able to shake on it.</T>
           <Btn label="Pull it" kind="bad" loading={busy === 'pull'} onPress={() => run('pull', () => api.withdraw(bet.id))} />
           <Btn label="Keep it" kind="ghost" color={fg} onPress={() => setPulling(false)} />
         </>
       ) : (
         <>
           {nudgeBtn}
-          <Btn label="Pull the bet" kind="ghost" color={sub} onPress={() => setPulling(true)} />
+          <Btn label="Pull it" kind="ghost" color={sub} onPress={() => setPulling(true)} />
           {msg}
         </>
       );
@@ -465,8 +465,8 @@ export default function BetPage() {
       if (v.iWon) {
         return (
           <>
-            <Btn label={`${first} paid me`} kind={primary} big loading={busy === 'paid'}
-              onPress={() => run('paid', () => api.markPaid(bet.id), () => setMoment({ title: 'Paid up.', sub: `${first} is square with you.`, color: t.brand }))} />
+            <Btn label={`${first} came through`} kind={primary} big loading={busy === 'paid'}
+              onPress={() => run('paid', () => api.markPaid(bet.id), () => setMoment({ title: 'Settled.', sub: `${first} is square with you.`, color: t.brand }))} />
             {nudgeBtn}
             {msg}
           </>
@@ -478,7 +478,7 @@ export default function BetPage() {
         return (
           <>
             <T v="h2" c={fg} center>Did the Venmo go through?</T>
-            <Btn label="Yes, I paid" kind={primary} big loading={busy === 'paid'} onPress={() => run('paid', () => api.markPaid(bet.id), () => setVenmoPending(false))} />
+            <Btn label="Yes, done" kind={primary} big loading={busy === 'paid'} onPress={() => run('paid', () => api.markPaid(bet.id), () => setVenmoPending(false))} />
             <Btn label="Not yet" kind="ghost" color={fg} onPress={() => setVenmoPending(false)} />
           </>
         );
@@ -489,7 +489,7 @@ export default function BetPage() {
             <Btn label={amount ? `Pay $${amount % 1 ? amount.toFixed(2) : amount} on Venmo` : `Open Venmo to pay ${first}`} kind={primary} big
               onPress={async () => { venmoOut.current = true; await openVenmo({ handle, amount, note: `Shake On It: ${bet.terms}` }); }} />
           ) : null}
-          <Btn label={`I paid ${first}`} kind={handle ? (onColor ? 'glass' : 'outline') : primary} big={!handle} loading={busy === 'paid'} onPress={() => run('paid', () => api.markPaid(bet.id))} />
+          <Btn label={`Done, tell ${first}`} kind={handle ? (onColor ? 'glass' : 'outline') : primary} big={!handle} loading={busy === 'paid'} onPress={() => run('paid', () => api.markPaid(bet.id))} />
           <T v="small" c={sub} center>{payNudge(bet.settled_at)} {first} confirms they got it, then it’s off your tab.</T>
           {msg}
         </>
@@ -499,7 +499,7 @@ export default function BetPage() {
       return v.iWon ? (
         <>
           <Btn label="Got it" kind={primary} big loading={busy === 'paid'}
-            onPress={() => run('paid', () => api.markPaid(bet.id), () => setMoment({ title: 'Paid up.', sub: `${first} is square with you.`, color: t.brand }))} />
+            onPress={() => run('paid', () => api.markPaid(bet.id), () => setMoment({ title: 'Settled.', sub: `${first} is square with you.`, color: t.brand }))} />
           <T v="small" c={sub} center>Only tap this if {first} actually paid.</T>
           {msg}
         </>
@@ -514,10 +514,10 @@ export default function BetPage() {
 function eventText(e: BetEvent, me: string, first: string, v: BetView): string {
   const who = e.actor_id === me ? 'You' : first;
   switch (e.kind) {
-    case 'offered': return `${who} made the bet`;
+    case 'offered': return `${who} made the call`;
     case 'shook': return `${who} shook on it`;
     case 'declined': return `${who} passed`;
-    case 'withdrawn': return `${who} pulled the bet`;
+    case 'withdrawn': return `${who} pulled it`;
     case 'called':
       if (e.outcome === 'push') return `${who} called it a push`;
       return `${who} called it: ${e.outcome === v.myOutcome ? 'you won' : `${first} won`}`;
@@ -547,6 +547,6 @@ function payNudge(settledAt: string | null) {
   const days = settledAt ? (Date.now() - new Date(settledAt).getTime()) / 864e5 : 0;
   if (days <= 3) return 'Pay within 3 days to keep a firm grip.';
   if (days <= 7) return 'Pay this week before your grip goes loose.';
-  if (days <= 30) return 'Your grip is loose until this is paid.';
-  return 'Dead fish until this is paid.';
+  if (days <= 30) return 'Your grip is loose until this is settled.';
+  return 'Dead fish until this is settled.';
 }

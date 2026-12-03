@@ -35,7 +35,7 @@ function confirm(title: string, message: string, action: string): Promise<boolea
 
 export async function blockPerson(userId: string, name: string, after?: () => void) {
   const first = name.split(' ')[0];
-  if (!(await confirm(`Block ${first}?`, `${first} won’t be able to bet you, follow you, or see your trash talk, and you won’t see theirs. Unblock anytime in Settings.`, 'Block'))) return;
+  if (!(await confirm(`Block ${first}?`, `${first} won’t be able to challenge you, follow you, or see your trash talk, and you won’t see theirs. Unblock anytime in Settings.`, 'Block'))) return;
   await api.block(userId);
   after?.();
 }
@@ -73,7 +73,7 @@ export function personMenu(p: { id: string; name: string }, after?: () => void) 
 
 /** A public bet a spectator finds objectionable. */
 export async function reportBet(betId: string) {
-  if (!(await confirm('Report this bet?', 'We’ll review it within 24 hours.', 'Report'))) return;
+  if (!(await confirm('Report this?', 'We’ll review it within 24 hours.', 'Report'))) return;
   await api.report('bet', betId);
   tell('Reported', 'Thanks for flagging it.');
 }
@@ -110,12 +110,12 @@ export function messageMenu(m: { id: number; author: { id: string; name: string 
 /** The "···" on a bet you're in: report it, or block the other person (blocking declines anything they sent you). */
 export function betMenu(betId: string, other: { id: string; name: string } | null, afterBlock?: () => void) {
   const options: Option[] = [{
-    text: 'Report this bet',
+    text: 'Report this',
     run: async () => {
       await api.report('bet', betId);
       tell('Reported', 'Thanks. We’ll review it within 24 hours.');
     },
   }];
   if (other) options.push({ text: `Block ${other.name.split(' ')[0]}`, destructive: true, run: () => blockPerson(other.id, other.name, afterBlock) });
-  choose('This bet', '', options);
+  choose('This challenge', '', options);
 }
