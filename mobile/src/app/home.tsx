@@ -115,6 +115,10 @@ export default function Home() {
   };
 
   const empty = !loading && views.length === 0;
+  // Tapping a figure in the balance strip narrows Home to just those challenges.
+  const [only, setOnly] = useState<Only | null>(null);
+  const counts = { live: g.live.length, owed: g.owedToMe.length, owe: g.iOwe.length };
+  useEffect(() => { if (only && !counts[only]) setOnly(null); }, [only, counts.live, counts.owed, counts.owe]);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
@@ -173,7 +177,13 @@ export default function Home() {
               ) : null}
                 {empty ? <Empty /> : (
                   <>
-                    <Balance w={g.w} l={g.l} live={g.live.length} owed={g.owedToMe.length} owe={g.iOwe.length} />
+                    <Balance w={g.w} l={g.l} live={g.live.length} owed={g.owedToMe.length} owe={g.iOwe.length} only={only} onPick={setOnly} />
+                    {only ? (
+                      <View>
+                        <LedgerHead title={ONLY_TITLE[only]} note="Show all" onNote={() => setOnly(null)} />
+                        {(only === 'live' ? g.live : only === 'owed' ? g.owedToMe : g.iOwe).map((v, i) => <BetRow key={v.bet.id} v={v} first={i === 0} />)}
+                      </View>
+                    ) : (<>
                     <Section title="Your move" items={g.yourMove} />
                     {grabs.length || picks.length ? (
                       <View>
@@ -186,6 +196,7 @@ export default function Home() {
                     <Section title="Live" items={g.live} />
                     <Section title="Waiting on them" items={g.waiting} />
                     <Section title="Settled" items={g.done} />
+                    </>)}
                   </>
                 )}
               </>
@@ -284,34 +295,53 @@ function GroupsPage({ groups, grabs, invites, onAnswer }: {
   );
 }
 
-/** The top of the ledger: your record and where things stand, as figures. */
-function Balance({ w, l, live, owed, owe }: { w: number; l: number; live: number; owed: number; owe: number }) {
+type Only = 'live' | 'owed' | 'owe';
+const ONLY_TITLE: Record<Only, string> = { live: 'Live', owed: 'Owed to you', owe: 'You owe' };
+
+/** The top of the ledger: your record and where things stand, as figures. Live / Owed you / You owe are tappable filters. */
+function Balance({ w, l, live, owed, owe, only, onPick }: {
+  w: number; l: number; live: number; owed: number; owe: number; only: Only | null; onPick: (k: Only | null) => void;
+}) {
   const t = useTheme();
-  const cols: [string, string, string?][] = [
-    ['Record', `${w}–${l}`],
-    ['Live', String(live)],
-    ['Owed you', String(owed), owed ? t.good : undefined],
-    ['You owe', String(owe), owe ? t.bad : undefined],
+  const cols: [string, string, Only | null, number, string?][] = [
+    ['Record', `${w}–${l}`, null, 0],
+    ['Live', String(live), 'live', live],
+    ['Owed you', String(owed), 'owed', owed, owed ? t.good : undefined],
+    ['You owe', String(owe), 'owe', owe, owe ? t.bad : undefined],
   ];
   return (
     <View style={[st.balance, { borderTopColor: t.ink, borderBottomColor: t.line }]}>
-      {cols.map(([label, n, c], i) => (
-        <View key={label} style={[st.balCol, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: t.line, paddingLeft: 12 }]}>
-          <Text style={[st.balNum, { color: c ?? t.ink }]}>{n}</Text>
-          <Text style={[st.balLabel, { color: t.ink3 }]}>{label}</Text>
-        </View>
-      ))}
+      {cols.map(([label, n, k, count, c], i) => {
+        const on = !!k && only === k;
+        const style = [st.balCol, i > 0 && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: t.line, paddingLeft: 12 }];
+        const body = (
+          <>
+            <Text style={[st.balNum, { color: c ?? t.ink }]}>{n}</Text>
+            <Text style={[st.balLabel, { color: on ? t.ink : t.ink3 }, on && st.balOn]}>{label}</Text>
+          </>
+        );
+        return k && count > 0 ? (
+          <Press key={label} flex={1} style={style} scaleTo={0.96} onPress={() => onPick(on ? null : k)}
+            accessibilityLabel={on ? `Showing ${label}. Tap to show all` : `Show only ${label}`}>
+            {body}
+          </Press>
+        ) : (
+          <View key={label} style={style}>{body}</View>
+        );
+      })}
     </View>
   );
 }
 
 /** A ledger heading: small caps-style label and a count, over a rule. */
-function LedgerHead({ title, note }: { title: string; note?: string }) {
+function LedgerHead({ title, note, onNote }: { title: string; note?: string; onNote?: () => void }) {
   const t = useTheme();
   return (
     <View style={[st.secHead, { borderBottomColor: t.ink }]}>
       <Text style={[st.secTitle, { color: t.ink }]}>{title}</Text>
-      {note ? <Text style={[st.secNote, { color: t.ink3 }]}>{note}</Text> : null}
+      {note && onNote ? (
+        <Press onPress={onNote} accessibilityLabel={note}><Text style={[st.secNote, st.secLink, { color: t.ink }]}>{note}</Text></Press>
+      ) : note ? <Text style={[st.secNote, { color: t.ink3 }]}>{note}</Text> : null}
     </View>
   );
 }
@@ -354,10 +384,12 @@ const st = StyleSheet.create({
   secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', borderBottomWidth: 2, paddingBottom: 5 },
   secTitle: { fontFamily: font.semi, fontSize: 15, letterSpacing: -0.1 },
   secNote: { fontFamily: font.med, fontSize: 13, fontVariant: ['tabular-nums'] },
+  secLink: { fontFamily: font.semi, textDecorationLine: 'underline' },
   balance: { flexDirection: 'row', borderTopWidth: 2, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
   balCol: { flex: 1, gap: 1 },
   balNum: { fontFamily: font.black, fontSize: 22, lineHeight: 26, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
   balLabel: { fontFamily: font.med, fontSize: 12 },
+  balOn: { textDecorationLine: 'underline', fontFamily: font.semi },
   fabWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   fab: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 24, borderRadius: radius.pill,
     shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
