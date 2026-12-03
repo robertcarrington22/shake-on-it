@@ -312,7 +312,7 @@ export default function BetPage() {
             theirName={c.maker.name}
             field={bg}
             disabled={!!busy}
-            onAccept={() => run('take', () => api.takeOpenBet(c.id), () => setMoment({ title: 'It’s yours.', sub: `You took ${maker}’s bet. It’s on.`, color: t.live }))}
+            onAccept={() => run('take', () => api.takeOpenBet(c.id), () => setMoment({ title: 'It’s yours.', sub: `You took ${maker}’s challenge. It’s on.`, color: t.live }))}
           />
           <T v="small" c={sub} center>
             {(c.max_takers ?? 1) > 1
@@ -430,7 +430,7 @@ export default function BetPage() {
               <Btn label="I did" kind={primary} style={{ flex: 1 }} loading={busy === 'call'} onPress={() => call(v.myOutcome)} />
               <Btn label={`${first} did`} kind={primary} style={{ flex: 1 }} loading={busy === 'call'} onPress={() => call(v.theirOutcome)} />
             </View>
-            <Btn label="Push" kind={onColor ? 'glass' : 'outline'} onPress={() => call('push')} />
+            <Btn label="Tie" kind={onColor ? 'glass' : 'outline'} onPress={() => call('push')} />
             <T v="small" c={sub} center>{first} confirms before it counts.</T>
             {msg}
           </>

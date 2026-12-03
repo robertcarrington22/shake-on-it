@@ -1,4 +1,5 @@
 import type { Bet, Outcome, Spread } from './types';
+import { FEATURES } from './features';
 
 type Side = 'maker' | 'taker';
 export type Tone = 'brand' | 'live' | 'good' | 'bad' | 'wait' | 'muted';
@@ -40,7 +41,8 @@ export type View = {
 type Stakes = { stakes: string; taker_stakes: string | null; outcome?: Outcome | null };
 
 /** A stake that's only a number is money: "25" reads as "$25". Anything else ("A beer") is left alone. */
-export const asMoney = (s: string) => (/^\s*\d[\d,]*(\.\d+)?\s*$/.test(s) ? `$${s.trim()}` : s);
+// Just for fun (Dec 3, 2026): with money off, a bare number stays a number ("20" push-ups), never "$20".
+export const asMoney = (s: string) => (FEATURES.money && /^\s*\d[\d,]*(\.\d+)?\s*$/.test(s) ? `$${s.trim()}` : s);
 
 export function stakeOf(b: Stakes, side: 'maker' | 'taker'): string {
   return asMoney(side === 'maker' ? b.stakes : b.taker_stakes ?? b.stakes);
@@ -141,7 +143,7 @@ export function view(bet: Bet, myId: string, theirName: string, theirKey: string
       label = 'Settled'; tone = 'muted'; line = iWon ? `${them} came through` : `You came through`;
       break;
     case 'push':
-      label = 'Push'; tone = 'muted'; line = 'Nobody owes anybody';
+      label = 'Tie'; tone = 'muted'; line = 'Nobody owes anybody';
       break;
     case 'declined':
       label = 'Declined'; tone = 'muted'; line = iMade ? `${them} passed` : 'You passed';

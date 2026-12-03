@@ -26,7 +26,7 @@ const ORDER: Step[] = ['who', 'what', 'stakes', 'review'];
 
 const SIDES = [
   { label: 'Yes / No', mine: 'Yes', theirs: 'No' },
-  { label: 'Over / Under', mine: 'Over', theirs: 'Under' },
+  { label: 'More / Less', mine: 'More', theirs: 'Less' },
   { label: 'Happens / Doesn’t', mine: 'It happens', theirs: 'It doesn’t' },
   { label: 'Can / Can’t', mine: 'I can', theirs: 'You can’t' },
 ];

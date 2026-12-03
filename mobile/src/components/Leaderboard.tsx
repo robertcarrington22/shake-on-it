@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { FEATURES } from '@/lib/features';
 import { StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { api } from '@/lib/api';
@@ -107,7 +108,7 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
 
       <View style={{ gap: 12 }}>
         <View style={st.switch}>
-          {(Object.keys(BOARDS) as Board[]).map((k) => (
+          {(Object.keys(BOARDS) as Board[]).filter((k) => FEATURES.money || k !== 'pays').map((k) => (
             <Press key={k} onPress={() => setBoard(k)} haptic={board !== k} accessibilityLabel={`${BOARDS[k].label} board`}>
               <Text style={[st.boardTab, { color: board === k ? t.ink : t.ink3, borderBottomColor: board === k ? t.brand : 'transparent' }]}>
                 {BOARDS[k].label}

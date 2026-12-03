@@ -45,7 +45,7 @@ export async function sendInvite(phoneKey: string | null, message: string, via: 
 /** The text a friend who isn't on the app gets when you add them to a group. */
 export function groupInviteText(groupName: string, fromName: string): string {
   const me = fromName.split(' ')[0] || 'A friend';
-  return `${me} added you to “${groupName}” on Shake On It, where your group keeps its bets. ` +
+  return `${me} added you to “${groupName}” on Shake On It, where your group keeps its challenges. ` +
     (BASE ? `Get the app and sign up with this number: ${BASE}` : 'Get the app and sign up with this number to join.');
 }
 

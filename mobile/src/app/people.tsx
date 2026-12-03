@@ -127,7 +127,7 @@ export default function People() {
         <T v="hero">Find your people.</T>
         <View style={{ gap: 18 }}>
           <Line n="1" text="We match your contacts against Shake On It so you can challenge anyone in two taps." />
-          <Line n="2" text="Friends who aren’t here yet get a text with your bet. It waits for them." />
+          <Line n="2" text="Friends who aren’t here yet get a text with your challenge. It waits for them." />
           <Line n="3" text="Numbers are only used to match. Your address book is never stored." />
         </View>
         {denied ? (

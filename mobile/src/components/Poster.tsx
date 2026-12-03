@@ -126,7 +126,7 @@ function SecretTerms({ terms, fg, sub }: { terms: string; fg: string; sub: strin
     return () => clearTimeout(id);
   }, [open]);
   return (
-    <Pressable onPress={() => { if (Date.now() - rubbedAt.current > 600) setOpen((o) => !o); }} accessibilityRole="button" accessibilityLabel={open ? terms : 'Private bet. Swipe or tap to reveal.'}>
+    <Pressable onPress={() => { if (Date.now() - rubbedAt.current > 600) setOpen((o) => !o); }} accessibilityRole="button" accessibilityLabel={open ? terms : 'Private challenge. Swipe or tap to reveal.'}>
       <InvisibleInk text={terms} style={st.terms} color={fg} hidden={!open} onRub={() => { rubbedAt.current = Date.now(); }} />
       {!open ? <T v="mono" c={sub} style={{ marginTop: 8 }}>swipe or tap to reveal</T> : null}
     </Pressable>
