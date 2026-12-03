@@ -136,8 +136,8 @@ export default function NewPool() {
 }
 
 const st = StyleSheet.create({
-  toggle: { flexDirection: 'row', borderRadius: 14, padding: 4, gap: 4 },
-  toggleOpt: { borderRadius: 11, paddingVertical: 11 },
+  toggle: { flexDirection: 'row', borderRadius: 5, padding: 4, gap: 4 },
+  toggleOpt: { borderRadius: 3, paddingVertical: 11 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chip: { borderWidth: 1.5, borderRadius: 4, paddingHorizontal: 14, paddingVertical: 8 },
 });

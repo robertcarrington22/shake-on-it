@@ -57,5 +57,5 @@ export function PoolRow({ p, first, showGroup = true }: { p: Pool; first?: boole
 const st = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, paddingVertical: 16, alignItems: 'center' },
   badge: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
-  cta: { borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
+  cta: { borderRadius: 4, paddingHorizontal: 16, paddingVertical: 8 },
 });

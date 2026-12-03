@@ -72,11 +72,11 @@ export function ledgerStake(b: Stakes, mine?: 'maker' | 'taker', them?: string):
   return `You: ${cap(stakeOf(b, mine))} · ${them ?? 'Them'}: ${cap(stakeOf(b, mine === 'maker' ? 'taker' : 'maker'))}`;
 }
 
-/** "DEC 03": the date column of a ledger row. */
+/** "Dec 3": the date column of a ledger row. */
 export function entryDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return `${d.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()} ${String(d.getDate()).padStart(2, '0')}`;
+  return `${d.toLocaleDateString('en-US', { month: 'short' })} ${d.getDate()}`;
 }
 
 export function today() {

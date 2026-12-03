@@ -263,7 +263,7 @@ export default function NewBet() {
           </Text>
           {!who.onApp ? (
             <View style={[st.quote, { borderColor: 'rgba(255,255,255,0.35)' }]}>
-              <T v="mono" c="rgba(255,255,255,0.75)">what {them.toLowerCase()} gets</T>
+              <T v="mono" c="rgba(255,255,255,0.75)">what {them} gets</T>
               <T v="body" c="#FFFFFF">{msg}</T>
             </View>
           ) : null}
@@ -470,7 +470,7 @@ export default function NewBet() {
                   })}
                 </View>
                 <View style={st.ynFoot}>
-                  <T v="mono" c={t.ink2}>{them.toLowerCase()} gets {theirs.toLowerCase()}</T>
+                  <T v="mono" c={t.ink2}>{them} gets {theirs}</T>
                   <Press onPress={() => setCustomSides(true)} accessibilityLabel="Write different sides">
                     <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>Different sides</T>
                   </Press>
@@ -491,7 +491,7 @@ export default function NewBet() {
                 </View>
                 <View style={st.callRow}>
                   <View style={{ flex: 1 }}><Field label="you say" value={mine} onChangeText={setMine} maxLength={120} /></View>
-                  <View style={{ flex: 1 }}><Field label={`${them.toLowerCase()} says`} value={theirs} onChangeText={setTheirs} maxLength={120} /></View>
+                  <View style={{ flex: 1 }}><Field label={`${them} says`} value={theirs} onChangeText={setTheirs} maxLength={120} /></View>
                 </View>
                 <Press onPress={() => { setCustomSides(false); setMine('Yes'); setTheirs('No'); }} accessibilityLabel="Back to yes or no">
                   <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>Back to yes / no</T>
@@ -561,8 +561,8 @@ export default function NewBet() {
                     {!maker ? (
                       <>
                         {/* Plain version first: just say what each side owes. */}
-                        <Field label={`if you lose, you owe ${them.toLowerCase()}`} value={amt ? `$${amt}` : ''} onChangeText={(v) => setAmt(cleanAmount(v))} placeholder="$50" keyboardType="decimal-pad" big />
-                        <Field label={`if ${them.toLowerCase()} loses, they owe you`} value={theirAmt ? `$${theirAmt}` : ''} onChangeText={(v) => setTheirAmt(cleanAmount(v))} placeholder="$10" keyboardType="decimal-pad" big />
+                        <Field label={`if you lose, you owe ${them}`} value={amt ? `$${amt}` : ''} onChangeText={(v) => setAmt(cleanAmount(v))} placeholder="$50" keyboardType="decimal-pad" big />
+                        <Field label={`if ${them} loses, they owe you`} value={theirAmt ? `$${theirAmt}` : ''} onChangeText={(v) => setTheirAmt(cleanAmount(v))} placeholder="$10" keyboardType="decimal-pad" big />
                         <View style={{ gap: 6 }}>
                           <Btn label="Create odds" kind="outline" onPress={() => setMaker(true)} />
                           <T v="small" c={t.ink2} center>Know your odds? Set a line like +250 and we’ll do the math.</T>
@@ -599,17 +599,17 @@ export default function NewBet() {
                 ) : (
                   <>
                     <Field label="if you lose, you have to" value={stakes} onChangeText={setStakes} placeholder="Buy dinner" maxLength={120} />
-                    <Field label={`if ${them.toLowerCase()} loses, they have to`} value={theirStakes} onChangeText={setTheirStakes} placeholder="Do 50 push-ups" maxLength={120} />
+                    <Field label={`if ${them} loses, they have to`} value={theirStakes} onChangeText={setTheirStakes} placeholder="Do 50 push-ups" maxLength={120} />
                   </>
                 )}
                 {mineStake && theirStake ? (
                   money ? (
                     <View style={{ gap: 4 }}>
                       <T v="bodyStrong" c={t.brand}>You risk {mineStake} to win {theirStake}</T>
-                      <T v="mono" c={t.ink2}>{them.toLowerCase()} risks {theirStake} to win {mineStake}</T>
+                      <T v="mono" c={t.ink2}>{them} risks {theirStake} to win {mineStake}</T>
                     </View>
                   ) : (
-                    <T v="mono" c={t.brand}>you: {mineStake.toLowerCase()} · {them.toLowerCase()}: {theirStake.toLowerCase()}</T>
+                    <T v="mono" c={t.brand}>You: {mineStake} · {them}: {theirStake}</T>
                   )
                 ) : null}
               </View>
@@ -687,9 +687,9 @@ function DatePick({ when, onPick }: { when: When; onPick: (w: When) => void }) {
           const on = !!day && d.getTime() === day.getTime() && when.label === 'pick';
           return (
             <Press key={i} onPress={() => pick(d, mins)} style={[st.dayChip, on && { backgroundColor: '#FFFFFF' }]} accessibilityLabel={dayName(d)}>
-              <T v="mono" c={on ? t.brand : 'rgba(255,255,255,0.75)'} center>{i === 0 ? 'today' : i === 1 ? 'tmrw' : DAYS[d.getDay()].toLowerCase()}</T>
+              <T v="mono" c={on ? t.brand : 'rgba(255,255,255,0.75)'} center>{i === 0 ? 'Today' : i === 1 ? 'Tmrw' : DAYS[d.getDay()]}</T>
               <T v="h2" c={on ? t.brand : '#FFFFFF'} center>{d.getDate()}</T>
-              <T v="mono" c={on ? t.brand : 'rgba(255,255,255,0.75)'} center>{MONTHS[d.getMonth()].toLowerCase()}</T>
+              <T v="mono" c={on ? t.brand : 'rgba(255,255,255,0.75)'} center>{MONTHS[d.getMonth()]}</T>
             </Press>
           );
         })}
@@ -741,7 +741,7 @@ function SpreadForm({ teamA, teamB, line, side, them, setTeamA, setTeamB, setLin
         <View style={{ flex: 1 }}><Field label="vs" value={teamB} onChangeText={setTeamB} placeholder="UNC" maxLength={40} /></View>
       </View>
       <View style={{ gap: 6 }}>
-        <T v="mono" c={t.ink2}>{a.toLowerCase()}’s spread</T>
+        <T v="mono" c={t.ink2}>{a}’s spread</T>
         <View style={st.oddsRow}>
           <Press onPress={() => step(-0.5)} style={[st.step, { borderColor: t.line }]} accessibilityLabel="Bigger favorite">
             <Text style={[st.stepText, { color: t.ink }]}>−</Text>
@@ -770,7 +770,7 @@ function SpreadForm({ teamA, teamB, line, side, them, setTeamA, setTeamB, setLin
           })}
         </View>
         <View style={st.ynFoot}>
-          <T v="mono" c={t.ink2}>{them.toLowerCase()} gets {(side === 'a' ? sides.b : sides.a).toLowerCase()}</T>
+          <T v="mono" c={t.ink2}>{them} gets {side === 'a' ? sides.b : sides.a}</T>
           <Press onPress={onOff} accessibilityLabel="Back to one-on-one">
             <T v="bodyStrong" c={t.ink2} style={{ textDecorationLine: 'underline' }}>One-on-one</T>
           </Press>
@@ -897,16 +897,16 @@ function PersonRow({ p, grip, onPress, first }: { p: Person; grip?: Grip; onPres
 
 const st = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 14 },
-  nav: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  nav: { width: 44, height: 44, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   progress: { flex: 1, flexDirection: 'row', gap: 4 },
   pseg: { flex: 1, height: 4, borderRadius: 2 },
   terms: { fontFamily: font.black, fontSize: 36, lineHeight: 38, letterSpacing: -0.56, minHeight: 120, textAlignVertical: 'top', padding: 0 },
   oddsRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  step: { width: 56, height: 56, borderRadius: 28, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  step: { width: 56, height: 56, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontFamily: font.black, fontSize: 30, lineHeight: 34 },
   oddsNum: { fontFamily: font.black, fontSize: 48, lineHeight: 52, letterSpacing: -0.7 },
-  chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
-  groupChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chip: { borderWidth: 1.5, borderRadius: 4, paddingHorizontal: 16, paddingVertical: 8 },
+  groupChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 4, paddingHorizontal: 14, paddingVertical: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 6 },
   side: { fontFamily: font.heavy, fontSize: 16, letterSpacing: -0.1 },
   callRow: { flexDirection: 'row', gap: 16 },

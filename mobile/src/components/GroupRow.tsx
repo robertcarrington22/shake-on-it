@@ -46,5 +46,5 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   faces: { flexDirection: 'row', alignItems: 'center' },
-  pill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  pill: { borderRadius: 4, paddingHorizontal: 10, paddingVertical: 3 },
 });

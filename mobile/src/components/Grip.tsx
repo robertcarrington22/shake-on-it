@@ -51,5 +51,5 @@ export function GripCard({ grip, mine }: { grip: Grip; mine?: boolean }) {
 }
 
 const st = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 5, borderWidth: StyleSheet.hairlineWidth },
 });

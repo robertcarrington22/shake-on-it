@@ -92,12 +92,12 @@ export default function PoolPage() {
       <View style={st.top}>
         <NavButton />
         <Press onPress={() => router.push({ pathname: '/groups/[id]', params: { id: p.group_id } })} accessibilityLabel={`Open ${p.group_name}`}>
-          <T v="mono" c={t.ink2}>{(p.group_name ?? 'group').toLowerCase()} · {kind}</T>
+          <T v="mono" c={t.ink2}>{p.group_name ?? 'Group'} · {kind}</T>
         </Press>
       </View>
 
       <View style={{ marginTop: 22, gap: 10 }}>
-        <T v="mono" c={s.hot ? t.brand : t.ink3}>{s.text.toLowerCase()}</T>
+        <T v="mono" c={s.hot ? t.brand : t.ink3}>{s.text}</T>
         <Text style={[st.q, { color: t.ink }]}>{p.question}</Text>
         <T v="mono" c={t.ink3}>
           {first(p.creator?.name)} started it · losers owe {asMoney(p.stake).toLowerCase()}
@@ -182,7 +182,7 @@ function DebtRow({ d, me, first: isFirst, question, stake, onDone }: { d: PoolDe
 const st = StyleSheet.create({
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   q: { fontFamily: font.black, fontSize: 34, lineHeight: 36, letterSpacing: -0.49 },
-  opt: { borderWidth: 2, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
+  opt: { borderWidth: 2, borderRadius: 5, paddingHorizontal: 16, paddingVertical: 14, gap: 8 },
   optTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   optLabel: { fontFamily: font.heavy, fontSize: 22, letterSpacing: -0.21, flexShrink: 1 },
   faces: { flexDirection: 'row' },

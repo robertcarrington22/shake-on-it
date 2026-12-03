@@ -150,5 +150,5 @@ function Line({ n, text }: { n: string; text: string }) {
 
 const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
-  tick: { width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  tick: { width: 28, height: 28, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

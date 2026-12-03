@@ -61,7 +61,7 @@ export function BetRow({ v, first }: { v: BetView; first?: boolean }) {
 
 export const ledgerRow = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12, paddingVertical: 12, alignItems: 'flex-start' },
-  date: { width: 46, fontFamily: font.ledger, fontSize: 11, lineHeight: 18, letterSpacing: 0.2, fontVariant: ['tabular-nums'] },
+  date: { width: 44, fontFamily: font.med, fontSize: 12.5, lineHeight: 18, fontVariant: ['tabular-nums'] },
   status: { fontFamily: font.semi, fontSize: 13.5, lineHeight: 18, flexShrink: 1 },
   terms: { fontFamily: font.semi, fontSize: 17, lineHeight: 21, letterSpacing: -0.15 },
   meta: { fontFamily: font.med, fontSize: 13, lineHeight: 17 },

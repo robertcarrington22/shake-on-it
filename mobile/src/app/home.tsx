@@ -241,7 +241,7 @@ function GroupsPage({ groups, grabs, invites, onAnswer }: {
       {invites.map((i) => (
         // Nobody's put in a group without saying yes.
         <View key={i.group_id} style={[st.invite, { borderColor: t.brand }]}>
-          <T v="mono" c={t.brand}>{(i.invited_by?.name.split(' ')[0] ?? 'Someone').toLowerCase()} invited you</T>
+          <T v="mono" c={t.brand}>{i.invited_by?.name.split(' ')[0] ?? 'Someone'} invited you</T>
           <T v="h1">{i.name}</T>
           <T v="small" c={t.ink2}>{i.members} {i.members === 1 ? 'person' : 'people'} in it</T>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
@@ -288,10 +288,10 @@ function GroupsPage({ groups, grabs, invites, onAnswer }: {
 function Balance({ w, l, live, owed, owe }: { w: number; l: number; live: number; owed: number; owe: number }) {
   const t = useTheme();
   const cols: [string, string, string?][] = [
-    ['record', `${w}–${l}`],
-    ['live', String(live)],
-    ['owed you', String(owed), owed ? t.good : undefined],
-    ['you owe', String(owe), owe ? t.bad : undefined],
+    ['Record', `${w}–${l}`],
+    ['Live', String(live)],
+    ['Owed you', String(owed), owed ? t.good : undefined],
+    ['You owe', String(owe), owe ? t.bad : undefined],
   ];
   return (
     <View style={[st.balance, { borderTopColor: t.ink, borderBottomColor: t.line }]}>
@@ -310,7 +310,7 @@ function LedgerHead({ title, note }: { title: string; note?: string }) {
   const t = useTheme();
   return (
     <View style={[st.secHead, { borderBottomColor: t.ink }]}>
-      <Text style={[st.secTitle, { color: t.ink }]}>{title.toUpperCase()}</Text>
+      <Text style={[st.secTitle, { color: t.ink }]}>{title}</Text>
       {note ? <Text style={[st.secNote, { color: t.ink3 }]}>{note}</Text> : null}
     </View>
   );
@@ -351,13 +351,13 @@ const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: 16, paddingVertical: 14 },
-  secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', borderBottomWidth: 1.5, paddingBottom: 6 },
-  secTitle: { fontFamily: font.ledgerBold, fontSize: 12, letterSpacing: 1.1 },
-  secNote: { fontFamily: font.ledger, fontSize: 11.5, letterSpacing: 0.2 },
+  secHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', borderBottomWidth: 2, paddingBottom: 5 },
+  secTitle: { fontFamily: font.semi, fontSize: 15, letterSpacing: -0.1 },
+  secNote: { fontFamily: font.med, fontSize: 13, fontVariant: ['tabular-nums'] },
   balance: { flexDirection: 'row', borderTopWidth: 2, borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 10 },
   balCol: { flex: 1, gap: 1 },
-  balNum: { fontFamily: font.ledgerBold, fontSize: 20, lineHeight: 24, fontVariant: ['tabular-nums'] },
-  balLabel: { fontFamily: font.ledger, fontSize: 10.5, letterSpacing: 0.3 },
+  balNum: { fontFamily: font.black, fontSize: 22, lineHeight: 26, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
+  balLabel: { fontFamily: font.med, fontSize: 12 },
   fabWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   fab: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 24, borderRadius: radius.pill,
     shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 },

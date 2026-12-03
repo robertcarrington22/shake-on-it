@@ -405,7 +405,7 @@ export default function GroupPage() {
               </Press>
             ))}
             {g.invited.length ? (
-              <T v="mono" c={t.ink3} style={{ marginTop: 8 }}>invited, not on the app yet: {g.invited.join(', ').toLowerCase()}</T>
+              <T v="mono" c={t.ink3} style={{ marginTop: 8 }}>invited, not on the app yet: {g.invited.join(', ')}</T>
             ) : null}
           </View>
         </View>
@@ -429,5 +429,5 @@ const st = StyleSheet.create({
   invite: { borderRadius: 20, padding: 18, gap: 6 },
   code: { fontFamily: font.black, fontSize: 44, letterSpacing: 4, color: '#FFFFFF' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  chip: { borderWidth: 1.5, borderRadius: 4, paddingHorizontal: 14, paddingVertical: 8 },
 });

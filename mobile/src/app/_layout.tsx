@@ -5,15 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
-import {
-  SchibstedGrotesk_400Regular,
-  SchibstedGrotesk_500Medium,
-  SchibstedGrotesk_600SemiBold,
-  SchibstedGrotesk_700Bold,
-  SchibstedGrotesk_800ExtraBold,
-  SchibstedGrotesk_900Black,
-} from '@expo-google-fonts/schibsted-grotesk';
-import { IBMPlexMono_500Medium, IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';
+import { Archivo_400Regular, Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold } from '@expo-google-fonts/archivo';
 import { enablePush, useNotificationTap } from '@/lib/push';
 import { useTheme } from '@/lib/theme';
 import { SessionProvider, useSession } from '@/state/session';
@@ -27,9 +19,7 @@ function Nav() {
   const { ready, session, profile } = useSession();
   const segments = useSegments();
   const [fonts, fontErr] = useFonts({
-    SchibstedGrotesk_400Regular, SchibstedGrotesk_500Medium, SchibstedGrotesk_600SemiBold,
-    SchibstedGrotesk_700Bold, SchibstedGrotesk_800ExtraBold, SchibstedGrotesk_900Black,
-    IBMPlexMono_500Medium, IBMPlexMono_600SemiBold,
+    Archivo_400Regular, Archivo_500Medium, Archivo_600SemiBold, Archivo_700Bold,
   });
   const go = ready && (fonts || !!fontErr);
   useEffect(() => {

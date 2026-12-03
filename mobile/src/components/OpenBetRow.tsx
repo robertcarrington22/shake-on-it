@@ -54,6 +54,6 @@ export function OpenBetRow({ c, first, showGroup = true }: { c: Card; first?: bo
 const st = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   group: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 },
-  takeBtn: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, marginTop: 14 },
+  takeBtn: { borderWidth: 1.5, borderRadius: 4, paddingHorizontal: 12, paddingVertical: 5, marginTop: 14 },
   take: { fontFamily: font.semi, fontSize: 13.5 },
 });

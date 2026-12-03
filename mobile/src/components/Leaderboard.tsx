@@ -161,8 +161,8 @@ export function Leaderboard({ groupId }: { groupId?: string } = {}) {
 }
 
 const st = StyleSheet.create({
-  scope: { flexDirection: 'row', borderRadius: 999, padding: 4 },
-  scopeOpt: { borderRadius: 999, paddingVertical: 10 },
+  scope: { flexDirection: 'row', borderRadius: 4, padding: 4 },
+  scopeOpt: { borderRadius: 4, paddingVertical: 10 },
   headline: { fontFamily: font.black, fontSize: 34, lineHeight: 36, letterSpacing: -0.52 },
   switch: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, rowGap: 6 },
   boardTab: { fontFamily: font.heavy, fontSize: 18, letterSpacing: -0.17, paddingBottom: 4, borderBottomWidth: 2.5 },

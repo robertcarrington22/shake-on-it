@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { createElement, Fragment, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -39,11 +39,20 @@ export function T({ v = 'body', c, style, children, lines, center }: {
   v?: Variant; c?: string; style?: StyleProp<TextStyle>; children: ReactNode; lines?: number; center?: boolean;
 }) {
   const t = useTheme();
+  // Small labels are sentence case ("Jake says", "Settles Jun 11"), never typewriter lowercase.
+  const body = v === 'mono' ? sentence(children) : children;
   return (
     <Text numberOfLines={lines} style={[V[v], { color: c ?? t.ink }, center && { textAlign: 'center' }, style]}>
-      {children}
+      {body}
     </Text>
   );
+}
+
+function sentence(children: ReactNode): ReactNode {
+  const cap = (s: string) => s.replace(/^(\s*)(\p{Ll})/u, (_, sp: string, ch: string) => sp + ch.toUpperCase());
+  if (typeof children === 'string') return cap(children);
+  if (Array.isArray(children) && typeof children[0] === 'string') return createElement(Fragment, null, cap(children[0]), ...children.slice(1));
+  return children;
 }
 
 /* ---------- Pressable with a physical press ---------- */
@@ -173,5 +182,5 @@ export const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   center: { alignItems: 'center', justifyContent: 'center' },
   option: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 15 },
-  tick: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  tick: { width: 26, height: 26, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 });

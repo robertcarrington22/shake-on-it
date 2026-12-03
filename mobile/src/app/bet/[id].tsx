@@ -145,8 +145,8 @@ export default function BetPage() {
           <NavButton onColor={onColor} />
           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
             {(bet?.visibility ?? c?.visibility) === 'private' ? <T v="mono" c={sub}>private</T> : null}
-            {(bet?.visibility ?? c?.visibility) === 'group' ? <T v="mono" c={sub}>{(bet?.group_name ?? c?.group_name ?? 'group').toLowerCase()} only</T> : null}
-            <T v="mono" c={fg}>{label.toLowerCase()}</T>
+            {(bet?.visibility ?? c?.visibility) === 'group' ? <T v="mono" c={sub}>{bet?.group_name ?? c?.group_name ?? 'Group'} only</T> : null}
+            <T v="mono" c={fg}>{label}</T>
             {party && bet ? (
               // People in the bet can report it or block the other side, right here.
               <Press onPress={() => betMenu(bet.id, v?.theirId && !openMine ? { id: v.theirId, name: them } : null, () => router.back())}
@@ -399,7 +399,7 @@ export default function BetPage() {
         const preview = !o ? 'Enter the final score.' : o === 'push' ? 'That’s a push. Nobody owes anybody.' : o === v.myOutcome ? 'You covered.' : `${first} covered.`;
         const box = (label: string, val: string, set: (x: string) => void) => (
           <View style={{ flex: 1, gap: 4 }}>
-            <T v="mono" c={sub} lines={1}>{label.toLowerCase()}</T>
+            <T v="mono" c={sub} lines={1}>{label}</T>
             <TextInput value={val} onChangeText={(x) => set(x.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" placeholder="0"
               placeholderTextColor={sub} selectionColor={fg} accessibilityLabel={`${label} final score`}
               style={[{ color: fg, borderBottomColor: fg, borderBottomWidth: 2, fontFamily: font.black, fontSize: 36, paddingVertical: 4 },

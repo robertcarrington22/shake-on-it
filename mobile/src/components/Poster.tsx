@@ -50,11 +50,11 @@ export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, s
         // Odds read like a sportsbook line, from the `me` side: "you risk $25 to win $10".
         <View style={st.odds}>
           <View style={{ gap: 2 }}>
-            <T v="mono" c={sub}>{FEATURES.money ? (meLabel === 'You' ? 'you risk' : `${first(meLabel).toLowerCase()} risks`) : (meLabel === 'You' ? 'if you lose' : `if ${first(meLabel).toLowerCase()} loses`)}</T>
+            <T v="mono" c={sub}>{FEATURES.money ? (meLabel === 'You' ? 'you risk' : `${first(meLabel)} risks`) : (meLabel === 'You' ? 'if you lose' : `if ${first(meLabel)} loses`)}</T>
             <Text style={[st.stakes, { color: fg }]}>{stakes}</Text>
           </View>
           <View style={{ gap: 2 }}>
-            <T v="mono" c={sub}>{FEATURES.money ? 'to win' : `if ${themFirst.toLowerCase()} loses`}</T>
+            <T v="mono" c={sub}>{FEATURES.money ? 'to win' : `if ${themFirst} loses`}</T>
             <Text style={[st.stakes, { color: fg }]}>{theirStakes}</Text>
           </View>
           {FEATURES.money && line ? (
@@ -72,7 +72,7 @@ export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, s
       )}
       {settleLabel === '' && !settledAt ? null : (
         <T v="mono" c={sub} style={{ marginTop: -10 }}>
-          {settledAt ? `settled ${fmtDate(settledAt).toLowerCase()}` : dueLabel(settleBy, settleLabel).toLowerCase()}
+          {settledAt ? `Settled ${fmtDate(settledAt)}` : dueLabel(settleBy, settleLabel)}
         </T>
       )}
 
@@ -83,7 +83,7 @@ export function Poster({ terms, me, them, stakes, theirStakes, line, settleBy, s
             <Text style={[st.sigNames, { color: fg }]} numberOfLines={1}>
               {first(me.name)} <Text style={{ color: sub }}>×</Text> {themFirst}
             </Text>
-            <T v="mono" c={sub}>shook {fmtDate(shookAt).toLowerCase()}</T>
+            <T v="mono" c={sub}>shook {fmtDate(shookAt)}</T>
           </View>
         </View>
       ) : null}
@@ -96,8 +96,9 @@ const first = (n: string) => n.split(' ')[0];
 function SideLine({ s, label, fg, sub, won, lost, verb, note }: {
   s: Side; label: string; fg: string; sub: string; won: boolean; lost: boolean; verb?: string; note?: string;
 }) {
-  const who = label.toLowerCase();
-  const said = verb ? (who === 'you' ? 'you’d have' : `${who} ${verb}`) : who === 'you' ? 'you say' : `${who} says`;
+  const who = label;
+  const isYou = label.toLowerCase() === 'you';
+  const said = verb ? (isYou ? 'you’d have' : `${who} ${verb}`) : isYou ? 'you say' : `${who} says`;
   return (
     <View style={[st.side, lost && { opacity: 0.5 }]}>
       {/* Frosted white initials only read on a saturated field; on light fields use the normal tinted monogram. */}

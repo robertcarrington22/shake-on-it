@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import type { View as BetView } from './bets';
 
 // Shake On It: a bet is a sentence two people sign.
-// One newspaper-grade grotesk (Schibsted) does all the talking; a mono face keeps the ledger
+// One hard-edged grotesque (Archivo) does all the talking, with tabular figures for the ledger columns.
 // (dates, amounts, history). Screens are color fields, not stacks of cards: the color IS the state.
 // Black is the brand and always means "the ball's in your court"; charcoal means live. No orange (Nov 12, 2026).
 
@@ -54,21 +54,22 @@ export function useThemeMode() {
 }
 
 export const font = {
-  // Calmer type (Nov 12, 2026): nothing above Bold, and no mono face.
-  black: 'SchibstedGrotesk_700Bold',
-  heavy: 'SchibstedGrotesk_600SemiBold',
-  bold: 'SchibstedGrotesk_600SemiBold',
-  semi: 'SchibstedGrotesk_600SemiBold',
-  med: 'SchibstedGrotesk_500Medium',
-  reg: 'SchibstedGrotesk_400Regular',
-  mono: 'SchibstedGrotesk_400Regular',
-  monoBold: 'SchibstedGrotesk_500Medium',
-  // The ledger face (Dec 3, 2026): only for figures, dates and ledger headings on Home. Sentences stay in Schibsted.
-  ledger: 'IBMPlexMono_500Medium',
-  ledgerBold: 'IBMPlexMono_600SemiBold',
+  // Archivo (Dec 3, 2026): one hard-edged grotesque for everything; no mono face, no template pairing.
+  // Figures and dates use its tabular digits, so ledger columns line up without a typewriter font.
+  black: 'Archivo_700Bold',
+  heavy: 'Archivo_600SemiBold',
+  bold: 'Archivo_600SemiBold',
+  semi: 'Archivo_600SemiBold',
+  med: 'Archivo_500Medium',
+  reg: 'Archivo_400Regular',
+  mono: 'Archivo_400Regular',
+  monoBold: 'Archivo_500Medium',
+  ledger: 'Archivo_500Medium',
+  ledgerBold: 'Archivo_600SemiBold',
 };
 
-export const radius = { sm: 10, md: 16, lg: 22, xl: 30, pill: 999 };
+// Sharper (Dec 3, 2026): tight corners everywhere; only avatars stay round.
+export const radius = { sm: 3, md: 5, lg: 7, xl: 9, pill: 7 };
 
 /** The color field a bet lives in, from my side of it. */
 export function field(t: Palette, v: BetView): { bg: string; fg: string; sub: string; light: boolean } {

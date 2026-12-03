@@ -58,7 +58,7 @@ export default function Moderation() {
             const what = r.snapshot?.body ?? r.snapshot?.terms ?? r.snapshot?.name ?? '';
             return (
               <View key={r.id} style={[st.card, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.line }]}>
-                <T v="mono" c={t.ink3}>{KIND[r.kind].toLowerCase()} · reported {ago(r.created_at)} by {r.reporter?.name.split(' ')[0] ?? 'someone'}</T>
+                <T v="mono" c={t.ink3}>{KIND[r.kind]} · reported {ago(r.created_at)} by {r.reporter?.name.split(' ')[0] ?? 'someone'}</T>
                 <View style={st.who}>
                   <Avatar name={r.subject?.name ?? '?'} seed={r.subject?.id ?? 'x'} image={r.subject?.avatar_url} size={32} />
                   <T v="h2" lines={1} style={{ flex: 1 }}>{r.subject?.name ?? 'Unknown'}</T>

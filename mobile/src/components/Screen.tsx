@@ -64,5 +64,5 @@ export function NavButton({ kind = 'back', onColor, onPress }: { kind?: 'back' |
 }
 
 const st = StyleSheet.create({
-  nav: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  nav: { width: 44, height: 44, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
 });

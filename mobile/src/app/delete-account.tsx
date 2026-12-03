@@ -65,7 +65,7 @@ function Line({ t: tag, d }: { t: string; d: string }) {
   const t = useTheme();
   return (
     <View style={{ gap: 2 }}>
-      <T v="mono" c={t.ink3}>{tag.toLowerCase()}</T>
+      <T v="mono" c={t.ink3}>{tag}</T>
       <T v="body">{d}</T>
     </View>
   );
