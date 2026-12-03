@@ -15,6 +15,7 @@ import type { Bet, Grip, GroupSummary, Person, StakesKind, Visibility } from '@/
 import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
 import { Close, GroupsIcon, Search, Chevron } from '@/components/icons';
+import { NavButton } from '@/components/Screen';
 import { Poster } from '@/components/Poster';
 import { Avatar, Btn, Field, Option, Press, T } from '@/components/ui';
 import { gripTag } from '@/components/Grip';
@@ -636,12 +637,9 @@ export default function NewBet() {
 
 function TopBar({ idx, onBack, onColor }: { idx: number; onBack: () => void; onColor?: boolean }) {
   const t = useTheme();
-  const fg = onColor ? '#FFFFFF' : t.ink;
   return (
     <View style={st.top}>
-      <Press onPress={onBack} style={[st.nav, { backgroundColor: onColor ? 'rgba(255,255,255,0.16)' : t.surface }]} accessibilityLabel={idx ? 'Back' : 'Close'}>
-        {idx ? <View style={{ transform: [{ rotate: '180deg' }] }}><Chevron color={fg} size={22} /></View> : <Close color={fg} />}
-      </Press>
+      <NavButton kind={idx ? 'back' : 'close'} onColor={onColor} onPress={onBack} />
       <View style={st.progress}>
         {ORDER.map((s, i) => (
           <View key={s} style={[st.pseg, { backgroundColor: i <= idx ? (onColor ? '#FFFFFF' : t.brand) : onColor ? 'rgba(255,255,255,0.3)' : t.line }]} />
@@ -897,7 +895,6 @@ function PersonRow({ p, grip, onPress, first }: { p: Person; grip?: Grip; onPres
 
 const st = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 14 },
-  nav: { width: 44, height: 44, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   progress: { flex: 1, flexDirection: 'row', gap: 4 },
   pseg: { flex: 1, height: 4, borderRadius: 2 },
   terms: { fontFamily: font.black, fontSize: 36, lineHeight: 38, letterSpacing: -0.56, minHeight: 120, textAlignVertical: 'top', padding: 0 },

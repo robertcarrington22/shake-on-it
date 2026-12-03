@@ -8,7 +8,7 @@ import { api } from '@/lib/api';
 import type { View as BetView } from '@/lib/bets';
 import { enablePush, pushStatus, type PushStatus } from '@/lib/push';
 import { FEATURES } from '@/lib/features';
-import { font, radius, useTheme } from '@/lib/theme';
+import { font, radius, useTheme, useThemeMode } from '@/lib/theme';
 import type { Card, GroupInviteIn, GroupSummary, Pool } from '@/lib/types';
 import { useData } from '@/state/data';
 import { useSession } from '@/state/session';
@@ -20,14 +20,19 @@ import { OpenBetRow } from '@/components/OpenBetRow';
 import { PoolRow } from '@/components/PoolRow';
 import { BoardIcon, FriendsIcon, GroupsIcon, HomeIcon, Plus, Search } from '@/components/icons';
 import { Avatar, Btn, Press, T } from '@/components/ui';
+import { FeatherBlur, Glass, Sym, alpha } from '@/components/Glass';
 
 type Tab = 'yours' | 'friends' | 'groups' | 'board';
 const TABS: Tab[] = ['yours', 'groups', 'friends', 'board'];
 const TAB_LABEL: Record<Tab, string> = { yours: 'Home', friends: 'Friends', groups: 'Groups', board: 'Board' };
 const TAB_ICON = { yours: HomeIcon, friends: FriendsIcon, groups: GroupsIcon, board: BoardIcon } as const;
+const TAB_SYM = { yours: 'house', friends: 'person.2', groups: 'person.3', board: 'trophy' } as const;
+// Large title row under the status bar; pages start below it and scroll up under the feathered blur.
+const TITLE_H = 58;
 
 export default function Home() {
   const t = useTheme();
+  const dark = useThemeMode().mode === 'dark';
   const ins = useSafeAreaInsets();
   const { profile, session } = useSession();
   const { views, refresh, loading } = useData();
@@ -123,24 +128,6 @@ export default function Home() {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={t.statusBar} />
-      <View style={[st.bar, { paddingTop: ins.top + 10 }]}>
-        <View style={st.tabs}>
-          {TABS.map((k) => (
-            // The open tab is a filled icon plus its name; the others are just their outline icon.
-            <Press key={k} onPress={() => go(k)} haptic={tab !== k} scaleTo={0.96} accessibilityLabel={TAB_LABEL[k]}
-              style={st.tabBtn}>
-              {(() => { const Icon = TAB_ICON[k]; return <Icon color={t.ink} on={tab === k} />; })()}
-              {tab === k ? <Text style={[st.tab, { color: t.ink }]}>{TAB_LABEL[k]}</Text> : null}
-            </Press>
-          ))}
-        </View>
-        <View style={st.row}>
-          <Press onPress={() => router.push('/me')} accessibilityLabel="Your profile">
-            <Avatar name={profile?.name ?? '?'} seed={session?.phone ?? 'me'} image={profile?.avatar_url} size={40} />
-          </Press>
-        </View>
-      </View>
-
       <GestureDetector gesture={swipe}>
       <View style={{ flex: 1 }} collapsable={false}>
       <ScrollView
@@ -163,8 +150,9 @@ export default function Home() {
           <ScrollView
             key={k}
             style={{ width }}
-            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: ins.bottom + 100, gap: 24 }}
-            refreshControl={<RefreshControl refreshing={pulling} tintColor={t.brand} onRefresh={onRefresh} />}
+            contentContainerStyle={{ paddingHorizontal: 20, paddingTop: ins.top + TITLE_H + 4, paddingBottom: ins.bottom + 110, gap: 24 }}
+            scrollIndicatorInsets={{ top: TITLE_H }}
+            refreshControl={<RefreshControl refreshing={pulling} tintColor={t.ink} onRefresh={onRefresh} progressViewOffset={ins.top + TITLE_H} />}
             showsVerticalScrollIndicator={false}
           >
             {k === 'yours' ? (
@@ -231,10 +219,40 @@ export default function Home() {
       </View>
       </GestureDetector>
 
-      <View style={[st.fabWrap, { bottom: ins.bottom + 14 }]} pointerEvents="box-none">
-        <Press onPress={() => router.push('/new')} style={[st.fab, { backgroundColor: t.brand }]} accessibilityLabel="New">
-          <Text style={st.fabText}>New</Text>
-          <Plus color="#FFFFFF" />
+      {/* Top: large title over a feathered blur, profile in a glass disc. */}
+      <FeatherBlur edge="top" height={ins.top + TITLE_H + 18} color={t.bg} />
+      <View style={[st.bar, { paddingTop: ins.top, height: ins.top + TITLE_H }]} pointerEvents="box-none">
+        <Text style={[st.title, { color: t.ink }]} accessibilityRole="header">{TAB_LABEL[tab]}</Text>
+        <Press onPress={() => router.push('/me')} accessibilityLabel="Your profile" scaleTo={0.92}>
+          <Glass style={st.avatarGlass}>
+            <Avatar name={profile?.name ?? '?'} seed={session?.phone ?? 'me'} image={profile?.avatar_url} size={36} />
+          </Glass>
+        </Press>
+      </View>
+
+      {/* Bottom: a floating Liquid Glass tab bar, and New as its own tinted glass button. */}
+      <FeatherBlur edge="bottom" height={ins.bottom + 84} color={t.bg} />
+      <View style={[st.dock, { bottom: Math.max(ins.bottom, 12) }]} pointerEvents="box-none">
+        <Glass style={st.tabbar}>
+          {TABS.map((k) => {
+            const on = tab === k;
+            const Icon = TAB_ICON[k];
+            const c = on ? t.ink : t.ink2;
+            return (
+              <Press key={k} onPress={() => go(k)} haptic={!on} scaleTo={0.9} flex={1} accessibilityLabel={TAB_LABEL[k]}
+                style={[st.tabItem, on && { backgroundColor: alpha(t.ink, 0.08) }]}>
+                <Sym name={on ? `${TAB_SYM[k]}.fill` as any : TAB_SYM[k]} size={21} color={c} weight={on ? 'semibold' : 'regular'}
+                  fallback={<Icon color={c} on={on} size={22} />} />
+                <Text style={[st.tabLabel, { color: c }, on && { fontFamily: font.heavy }]} numberOfLines={1}>{TAB_LABEL[k]}</Text>
+              </Press>
+            );
+          })}
+        </Glass>
+        <Press onPress={() => router.push('/new')} accessibilityLabel="New challenge" scaleTo={0.9}>
+          <Glass tint={dark ? '#F4F2EE' : t.ink} style={st.newBtn}>
+            <Sym name="plus" size={22} weight="bold" color={dark ? t.bg : '#FFFFFF'}
+              fallback={<Plus color={dark ? t.bg : '#FFFFFF'} />} />
+          </Glass>
         </Press>
       </View>
     </View>
@@ -262,7 +280,7 @@ function GroupsPage({ groups, grabs, invites, onAnswer }: {
         </View>
       ))}
       <View style={st.groupsHead}>
-        <T v="display">Groups</T>
+        <T v="body" c={t.ink2} style={{ flex: 1 }}>Your groups</T>
         <Btn label="New group" kind="ink" onPress={() => router.push('/groups/new')} />
       </View>
       <Press onPress={() => router.push('/groups/join')} scaleTo={0.99} style={[st.find, { borderColor: t.line }]} accessibilityLabel="Join with code">
@@ -373,10 +391,14 @@ const st = StyleSheet.create({
   groupGrabs: { borderLeftWidth: 3, paddingLeft: 12, marginBottom: 8 },
   invite: { borderWidth: 2, borderRadius: radius.md, padding: 16, gap: 4 },
   groupsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  bar: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 10 },
-  tabs: { flexDirection: 'row', gap: 20, alignItems: 'center' },
-  tabBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 44 },
-  tab: { fontFamily: font.black, fontSize: 26, letterSpacing: -0.42 },
+  bar: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
+  title: { fontFamily: font.black, fontSize: 32, letterSpacing: -0.6 },
+  avatarGlass: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  dock: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  tabbar: { flex: 1, height: 62, borderRadius: 31, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 5 },
+  tabItem: { height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tabLabel: { fontFamily: font.med, fontSize: 10.5, letterSpacing: 0.05 },
+  newBtn: { width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center' },
   find: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   icon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
@@ -390,9 +412,5 @@ const st = StyleSheet.create({
   balNum: { fontFamily: font.black, fontSize: 22, lineHeight: 26, letterSpacing: -0.4, fontVariant: ['tabular-nums'] },
   balLabel: { fontFamily: font.med, fontSize: 12 },
   balOn: { textDecorationLine: 'underline', fontFamily: font.semi },
-  fabWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  fab: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 52, paddingHorizontal: 24, borderRadius: radius.pill,
-    shadowColor: '#000000', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 8 },
-  fabText: { fontFamily: font.heavy, fontSize: 17, color: '#FFFFFF', letterSpacing: -0.14 },
   big: { fontFamily: font.black, fontSize: 52, lineHeight: 56, letterSpacing: -1.22 },
 });

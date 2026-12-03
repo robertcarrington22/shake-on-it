@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { useTheme } from '@/lib/theme';
 import { RevealContext, useKeyboardScroll } from '@/lib/keyboard';
 import { Back, Close } from './icons';
+import { FeatherBlur, Glass, Sym } from './Glass';
 import { Press } from './ui';
 
 /**
@@ -34,6 +35,8 @@ export function Screen({ children, footer, scroll = true, bg, pad = 20, style, l
         ) : (
           <View style={[{ flex: 1 }, body, style]}>{children}</View>
         )}
+        {/* Content slides under the status bar through a feathered blur, like iOS 26's scroll edge. */}
+        <FeatherBlur edge="top" height={ins.top + 18} color={bg ?? t.bg} />
         {showFooter ? (
           <View
             onLayout={(e) => kb.setFooterHeight(e.nativeEvent.layout.height)}
@@ -48,21 +51,27 @@ export function Screen({ children, footer, scroll = true, bg, pad = 20, style, l
   );
 }
 
-/** Round back/close control. `onColor` makes it a frosted disc for color-field screens. */
+/** Back/close control: a Liquid Glass disc with an SF Symbol. `onColor` makes it clear glass for color-field screens. */
 export function NavButton({ kind = 'back', onColor, onPress }: { kind?: 'back' | 'close'; onColor?: boolean; onPress?: () => void }) {
   const t = useTheme();
   const c = onColor ? '#FFFFFF' : t.ink;
   return (
     <Press
       onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
-      style={[st.nav, { backgroundColor: onColor ? 'rgba(255,255,255,0.16)' : t.surface }]}
+      scaleTo={0.92}
+      style={st.wrap}
       accessibilityLabel={kind === 'back' ? 'Back' : 'Close'}
     >
-      {kind === 'back' ? <Back color={c} /> : <Close color={c} />}
+      <Glass onColor={onColor} style={st.nav}>
+        {kind === 'back'
+          ? <Sym name="chevron.left" size={19} color={c} fallback={<Back color={c} size={22} />} />
+          : <Sym name="xmark" size={17} color={c} fallback={<Close color={c} size={20} />} />}
+      </Glass>
     </Press>
   );
 }
 
 const st = StyleSheet.create({
-  nav: { width: 44, height: 44, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
+  wrap: { alignSelf: 'flex-start' },
+  nav: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });
