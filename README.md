@@ -1,6 +1,10 @@
 # Shake On It
 
-Friendly bets, on the record. Pick a friend from your contacts, write the bet, they shake their phone to accept, and it sits on both your tabs until it's paid.
+Friend challenges, on the record. Pick a friend from your contacts, write the challenge and what's on the line (dinner, a round, 50 push-ups), and they shake their phone to accept. It stays on both your records until one of you calls it and the other confirms.
+
+Live on the App Store as **Shake On It: Friend Challenges**.
+
+> **No money, by design.** Version 1.0 had dollar stakes, odds, and a Venmo hand-off. App Review rejected it under guideline 5.3.4 (real-money gambling), so 1.0.1 moved all of that behind one feature flag, `FEATURES.money = false` in [`mobile/src/lib/features.ts`](mobile/src/lib/features.ts), and the shipped app is challenges only. Some docs in `mobile/` and `dev-dashboard/` still describe the 1.0 design.
 
 | Folder | What it is |
 |---|---|
